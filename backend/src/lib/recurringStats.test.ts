@@ -26,8 +26,8 @@ describe('recurringStats', () => {
   it('counts consecutive done days through today', () => {
     expect(recurringStats(rule(), done(0, 1, 2), day(2))).toEqual({
       currentStreak: 3, longestStreak: 3, totalCompletions: 3, latestDueDayDone: true,
-      // Monday and Tuesday are past; today is still open.
-      scheduledDays: 2, doneOnSchedule: 2, missedDays: 0,
+      // Monday and Tuesday are past; today counts because it is done.
+      scheduledDays: 3, doneOnSchedule: 3, missedDays: 0,
     });
   });
 
@@ -35,6 +35,15 @@ describe('recurringStats', () => {
     const stats = recurringStats(rule(), done(0, 1), day(2));
     expect(stats.currentStreak).toBe(2);
     expect(stats.latestDueDayDone).toBe(false);
+    // An open today is neither on schedule nor missed.
+    expect(stats).toMatchObject({ scheduledDays: 2, doneOnSchedule: 2, missedDays: 0 });
+  });
+
+  it('moves On schedule with today: up when ticked, back when unticked', () => {
+    const ticked = recurringStats(rule(), done(0, 2), day(2));
+    expect(ticked).toMatchObject({ scheduledDays: 3, doneOnSchedule: 2, missedDays: 1 });
+    const unticked = recurringStats(rule(), done(0), day(2));
+    expect(unticked).toMatchObject({ scheduledDays: 2, doneOnSchedule: 1, missedDays: 1 });
   });
 
   it('breaks it on a missed due day before today, keeping the longest', () => {

@@ -204,8 +204,8 @@ interface TaskStoreState {
   /** Tick or un-tick one day of a recurring task, for any day (the calendar). */
   setOccurrenceCompletion: (id: string, date: string, done: boolean) => Promise<boolean>;
   /**
-   * Complete a finished recurring series as a whole, or reopen it. The server
-   * refuses it while a scheduled day is left and pays no XP either way.
+   * Complete a recurring series as a whole (it stops after today), or reopen
+   * it. The first completion pays a one-time bonus; reopening keeps it.
    */
   setSeriesCompleted: (id: string, completed: boolean) => Promise<boolean>;
   clearTasks: (userId?: string) => Promise<void>;

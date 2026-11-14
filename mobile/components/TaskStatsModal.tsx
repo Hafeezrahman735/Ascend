@@ -9,7 +9,7 @@ import AppPressable from './AppPressable';
 import { api } from '../services/api';
 import { priorityColor, priorityLabel } from '../utils/priority';
 import { addDays, getLocalDateString, parseLocalDate } from '../utils/date';
-import { nextOccurrenceLabel } from '../lib/recurringDisplay';
+import { canMarkDay, nextOccurrenceLabel } from '../lib/recurringDisplay';
 import { workBlocksSummary } from '../lib/taskForm';
 import { formatMinutes } from '../lib/calendarItems';
 import { Space, Radius } from '../constants/spacing';
@@ -93,7 +93,7 @@ export default function TaskStatsModal({
   const plan = task.isRecurring ? null : workBlocksSummary(task.blocks ?? [], getLocalDateString(), formatMinutes);
 
   return (
-    <BottomSheet visible onClose={onClose} sheetHeight={SCREEN_H * 0.66}>
+    <BottomSheet visible onClose={onClose} sheetHeight={SCREEN_H * 0.88}>
       {/* header */}
       <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 11 }}>
@@ -361,7 +361,11 @@ function FocusedRow({ focused, onPress }: { focused: FocusedOnDay; onPress?: () 
  *                           another day's row from the calendar says "this day")
  *   recurring, other day    "Next: Thu"                        (+ Mark yesterday done)
  *   recurring, finished     Complete series                    (+ Mark yesterday done)
- *   recurring, completed    "Series completed" · Reopen series
+ *   recurring, completed    "Series completed" · Reopen series  (+ Mark yesterday done)
+ *
+ * A calendar day row can be ticked only while the server allows it (today or
+ * yesterday, and for a completed series up to its completion day); otherwise
+ * the sheet says why instead of offering a button that would fail.
  *
  * A series that still repeats can be completed too (it then stops after
  * today; past days stay): offered last, behind a confirmation.
@@ -426,20 +430,23 @@ function SheetActions({ task, onClose, onLoadTimer, onToggleComplete, onSetDay, 
     <Text style={{ color: Colors.text, fontSize: 13, fontWeight: '600', textAlign: 'center', paddingVertical: Space.sm }}>{text}</Text>
   );
 
+  const today = getLocalDateString();
+  const yesterday = getLocalDateString(addDays(new Date(), -1));
+
   // A recurring task shown as itself: not due today, finished, or completed.
   if (task.isRecurring && !task.isOccurrence) {
+    const markYesterday = task.yesterdayOpen && onSetDay
+      ? secondary('Mark yesterday done', () => onSetDay(task.id, yesterday, true), true)
+      : null;
     if (task.isCompleted) {
       return (
         <>
           {note('Series completed')}
-          {onSetSeriesCompleted && secondary('Reopen series', () => onSetSeriesCompleted(task.id, false))}
+          {markYesterday && <View style={{ marginBottom: Space.sm }}>{markYesterday}</View>}
+          {onSetSeriesCompleted && secondary('Reopen series', () => onSetSeriesCompleted(task.id, false), true)}
         </>
       );
     }
-    const yesterday = getLocalDateString(addDays(new Date(), -1));
-    const markYesterday = task.yesterdayOpen && onSetDay
-      ? secondary('Mark yesterday done', () => onSetDay(task.id, yesterday, true), true)
-      : null;
     if (task.seriesFinished && onSetSeriesCompleted) {
       return (
         <>
@@ -459,15 +466,24 @@ function SheetActions({ task, onClose, onLoadTimer, onToggleComplete, onSetDay, 
 
   // The calendar opens this sheet for a recurring task's other days too, so
   // "today" is said only when the row is today's.
-  const isToday = task.occurrenceDate === getLocalDateString();
+  const isToday = task.occurrenceDate === today;
   const doneLabel = !task.isOccurrence ? '✓ Mark complete' : isToday ? '✓ Done for today' : '✓ Mark this day done';
   const undoLabel = !task.isOccurrence ? 'Mark incomplete' : isToday ? 'Not done today' : 'Mark this day not done';
-  if (task.isCompleted) return secondary(undoLabel, () => onToggleComplete(task.id), true);
+  const markable = !task.isOccurrence || canMarkDay(task, task.occurrenceDate ?? today, today, yesterday);
+  const lockedNote = !markable
+    ? note(task.seriesCompleted && (task.occurrenceDate ?? '') <= today ? 'Series completed' : 'Only today and yesterday can be marked')
+    : null;
+  // The timer works on today's open work, never a completed series.
+  const canLoad = !task.isOccurrence || (isToday && !task.seriesCompleted);
+  const seriesLink = task.isOccurrence && !task.seriesCompleted ? completeSeriesLink : null;
+  if (task.isCompleted) {
+    return lockedNote ?? secondary(undoLabel, () => onToggleComplete(task.id), true);
+  }
   return (
     <>
-      {primary('Load into Timer', () => onLoadTimer(task.id), 'play')}
-      {secondary(doneLabel, () => onToggleComplete(task.id))}
-      {task.isOccurrence && completeSeriesLink}
+      {canLoad && primary('Load into Timer', () => onLoadTimer(task.id), 'play')}
+      {lockedNote ?? secondary(doneLabel, () => onToggleComplete(task.id), !canLoad)}
+      {seriesLink}
     </>
   );
 }

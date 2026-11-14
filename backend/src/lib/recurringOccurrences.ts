@@ -1,6 +1,6 @@
 import { isScheduledOn } from './recurrence';
 import { utcDateStr } from './localDate';
-import { earliestCreationDay, repeatsUntil, type Rule } from './recurringStats';
+import { earliestCreationDay, lastScheduledDay, type Rule } from './recurringStats';
 import { awardXp, type XpAward } from './gamification';
 import { syncGoalCompletion } from './goalProgress';
 import { taskCompletionXP } from './xp';
@@ -38,16 +38,46 @@ function daysBetween(from: string, to: string): number {
  */
 export function completionDateError(task: Rule, date: string, today: string): string | null {
   if (!isCalendarDate(date)) return 'Date must be a valid YYYY-MM-DD day';
-  // A completed series is closed: reopen it first (PATCH isCompleted: false).
-  if (task.isCompleted) return 'This series is completed';
   if (date > today) return 'Date is in the future';
   if (daysBetween(date, today) > 1) return 'Date is more than one day ago';
   if (date < earliestCreationDay(task.createdAt)) return 'Date is before the task was created';
 
-  const lastDay = repeatsUntil(task);
-  if (lastDay && date > lastDay) return 'Date is after the task stops repeating';
+  // A completed series keeps its days up to the completion day, so a missed
+  // one can still be marked; later days are gone until it is reopened.
+  const lastDay = lastScheduledDay(task);
+  if (lastDay && date > lastDay) {
+    return task.isCompleted ? 'This series is completed' : 'Date is after the task stops repeating';
+  }
   if (!isScheduledOn(task.recurringDays, date)) return 'Task is not scheduled on this day';
   return null;
+}
+
+/**
+ * The one-time bonus for completing a series: the XP of completing a one-off
+ * task of the same priority. Paid the first time only. The stamp is claimed
+ * with a conditional write, so two requests at once cannot both pay, and it is
+ * never cleared, so reopening and completing again pays nothing. Reopening
+ * does not take it back either: the series was completed once.
+ */
+export async function paySeriesBonus(userId: string, taskId: string): Promise<XpAward | null> {
+  return runInTransaction(async (effects) => {
+    const { db } = effects;
+    const claimed = await db.task.updateMany({
+      where: { id: taskId, userId, seriesBonusAt: null },
+      data: { seriesBonusAt: new Date() },
+    });
+    if (claimed.count !== 1) return null;
+
+    const task = await db.task.findUniqueOrThrow({ where: { id: taskId }, select: { title: true, priority: true } });
+    const xp = taskCompletionXP(task.priority);
+    const reward = await awardXp(userId, xp, { effects });
+    effects.events.emit(EventTypes.FEED_CREATE, {
+      userId,
+      eventType: 'task_completed',
+      payload: { taskTitle: task.title, priority: task.priority, xpEarned: xp },
+    });
+    return reward;
+  });
 }
 
 export interface CompletionChange {

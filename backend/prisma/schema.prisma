@@ -236,6 +236,10 @@ model Task {
   isArchived      Boolean   @default(false) @map("is_archived")
   isCompleted     Boolean   @default(false) @map("is_completed")
   completedAt     DateTime? @map("completed_at")
+  // Recurring only: when the one-time bonus for completing the series was
+  // paid. Set once and never cleared, so reopening and completing again pays
+  // nothing more.
+  seriesBonusAt   DateTime? @map("series_bonus_at")
   sessionsOnTask  Int       @default(0) @map("sessions_on_task")
   totalTimeOnTask Int       @default(0) @map("total_time_on_task")
   sessionDates    String[]  @default([]) @map("session_dates")

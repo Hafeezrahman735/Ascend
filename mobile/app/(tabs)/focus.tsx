@@ -192,6 +192,13 @@ export default function TimerScreen() {
   const selectTask = useTaskStore((s) => s.selectTask);
   const selectedTask = tasks.find((t) => t.id === selectedTaskId) ?? null;
 
+  // A task loaded from Today or the calendar shows its next session's length
+  // straight away, not only once Start is pressed.
+  const previewFocusLength = useTimerStore((s) => s.previewFocusLength);
+  useEffect(() => {
+    previewFocusLength();
+  }, [previewFocusLength, status, selectedTaskId, selectedTask?.estimatedMinutes, selectedTask?.totalTimeOnTask]);
+
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const tickRef = useRef(tick);
   useEffect(() => { tickRef.current = tick; }, [tick]);

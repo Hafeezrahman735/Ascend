@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { createUser, authed, type TestUser } from '../../test/factories';
 import { prisma } from '../../lib/prisma';
 import { dayNameFromLocalDate } from '../../lib/localDate';
+import { taskCompletionXP } from '../../lib/xp';
 
 /**
  * Recurring tasks as one row plus a completion log, seen through the read
@@ -152,7 +153,7 @@ describe('GET /tasks/recurring and GET /tasks/:id — streaks from the log', () 
 });
 
 describe('PATCH /tasks/:id — a recurring task', () => {
-  it('treats isCompleted as completing the whole series, which pays nothing', async () => {
+  it('treats isCompleted as completing the whole series: no day logged, only the one-time bonus', async () => {
     // Days are ticked through the log; isCompleted on the task itself ends the
     // series (seriesCompletion.integration.test.ts covers the rest).
     const user = await createUser();
@@ -162,7 +163,8 @@ describe('PATCH /tasks/:id — a recurring task', () => {
 
     expect(res.status).toBe(200);
     expect(await prisma.recurringCompletion.count({ where: { taskId: habit.id } })).toBe(0);
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).xp).toBe(0);
+    const stored = await prisma.task.findUniqueOrThrow({ where: { id: habit.id } });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).xp).toBe(taskCompletionXP(stored.priority));
   });
 
   it('accepts an edit that re-sends the unchanged isCompleted', async () => {

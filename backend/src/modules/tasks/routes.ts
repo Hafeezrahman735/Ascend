@@ -7,6 +7,7 @@ import { resolveLocalDate } from '../../lib/localDate';
 import { isScheduledOn, nextOccurrence } from '../../lib/recurrence';
 import { syncGoalCompletion, userOwnsGoal } from '../../lib/goalProgress';
 import { loadRecurringState, occurrenceRow, repeatsUntil, seriesCompletedAt, withRecurringStats } from '../../lib/recurringStats';
+import { paySeriesBonus } from '../../lib/recurringOccurrences';
 import { computeTaskAnalytics, safeTimeZone } from '../../lib/taskAnalytics';
 import { awardXp } from '../../lib/gamification';
 import { taskCompletionXP } from '../../lib/xp';
@@ -409,7 +410,10 @@ export function setupTaskRoutes(router: Router): void {
       // revokes exactly what completing granted, so the pair is a true undo and
       // toggling can't farm XP.
       let reward = null;
-      // A series completion pays nothing: every day was paid when it was ticked.
+      // A series completion pays its one-time bonus (paySeriesBonus) and
+      // nothing else: every day was paid when it was ticked, and reopening
+      // takes nothing back.
+      if (seriesCompletion && data.isCompleted) reward = await paySeriesBonus(userId, id);
       const completionChanged = !seriesCompletion
         && data.isCompleted !== undefined && existing.isCompleted !== data.isCompleted;
 

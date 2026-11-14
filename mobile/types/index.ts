@@ -225,6 +225,9 @@ export interface Task {
   // isCompleted means the whole series was completed.
   seriesFinished?: boolean;
   yesterdayOpen?: boolean;
+  // On a calendar day row of a recurring task, whose own isCompleted is that
+  // day's: the whole series was completed (its completedAt is then the day).
+  seriesCompleted?: boolean;
 }
 
 /** One planned stretch of work on a one-off task: a local day, optionally timed. */

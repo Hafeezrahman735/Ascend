@@ -66,7 +66,7 @@ import TagOverrideSheet from '../../components/timeReport/TagOverrideSheet';
 // them from `Colors` (AMBER maps to Colors.warning to preserve the exact dark hue).
 const DAY_LABELS = ['M', 'T', 'W', 'Th', 'F', 'Sa', 'Su'];
 // How many open tasks the main tab leads with before "See more".
-const TOP_TASK_COUNT = 3;
+const TOP_TASK_COUNT = 5;
 
 
 // ─── ZoneHeader ───────────────────────────────────────────────────────────────
@@ -140,13 +140,14 @@ const TaskRowBody = memo(function TaskRowBody({ task, isActive, goals, onTap, on
   const linkedGoal = task.taskGoalId ? goals.find((g) => g.id === task.taskGoalId) : null;
   // A day row and a dormant recurring task both carry isRecurring.
   const isRecurringRow = task.isRecurring;
-  // A finished row is solid green, never faded: a faded row let the swipe
-  // panels behind it show through (D12). On the green, muted text fails
-  // contrast, so every line uses body text (D15, D16: 6.1:1 dark, 12.9:1 light).
-  const rowBg = isCompleted ? Colors.accentDim : isActive ? Colors.raised : Colors.surface;
-  const rowBorder = isCompleted ? Colors.accent + '40' : isActive ? Colors.primary + '50' : Colors.border;
-  const goalColor = isCompleted ? Colors.text : Colors.primarySoft;
-  const sessionsColor = isCompleted ? Colors.text : isActive ? Colors.primarySoft : Colors.subtext;
+  // A finished row keeps the opaque card background, never faded (a faded row
+  // let the swipe panels behind it show through, D12). It is marked by the
+  // green check, a struck-through title and a faint green edge, not a green
+  // fill (founder, 2026-11-14).
+  const rowBg = isActive && !isCompleted ? Colors.raised : Colors.surface;
+  const rowBorder = isCompleted ? Colors.accent + '55' : isActive ? Colors.primary + '50' : Colors.border;
+  const goalColor = Colors.primarySoft;
+  const sessionsColor = isActive && !isCompleted ? Colors.primarySoft : Colors.subtext;
   const completedA11y = isCompleted
     ? `Completed: ${task.title}${linkedGoal ? `, goal ${linkedGoal.title}` : ''}`
     : undefined;

@@ -48,7 +48,9 @@ describe('planVsActual', () => {
   });
 
   it('caps the fill at the block and reports the overrun', () => {
-    const [fill] = planVsActual(DAY, [invoice], [session({ taskId: 'invoice', durationSeconds: 75 * MIN })]).fills;
+    const [fill] = planVsActual(DAY, [invoice], [
+      session({ taskId: 'invoice', durationSeconds: 75 * MIN, startLocalMinutes: 14 * 60, endLocalMinutes: 15 * 60 + 15 }),
+    ]).fills;
     expect(fill.share).toBe(1);
     expect(fill.overSeconds).toBe(15 * MIN);
   });
@@ -70,11 +72,38 @@ describe('planVsActual', () => {
     expect(result.totals).toEqual({ plannedMinutes: 0, anyTimeBlocks: 0, focusedSeconds: 25 * MIN, unplannedSeconds: 25 * MIN });
   });
 
-  it('fills only the first block when a task is planned twice in a day', () => {
+  it('fills the block a session ran in when a task is planned twice in a day', () => {
     const later = { ...caseStudy, startMinutes: 16 * 60, endMinutes: 17 * 60 };
-    const result = planVsActual(DAY, [later, caseStudy], [session()]);
-    expect(result.fills.map((f) => f.focusedSeconds)).toEqual([25 * MIN, 0]);
+    const result = planVsActual(DAY, [later, caseStudy], [
+      session({ id: 'morning' }),
+      session({ id: 'afternoon', startLocalMinutes: 16 * 60 + 10, endLocalMinutes: 16 * 60 + 35 }),
+    ]);
+    expect(result.fills.map((f) => f.focusedSeconds)).toEqual([25 * MIN, 25 * MIN]);
     expect(result.totals.plannedMinutes).toBe(180);
+  });
+
+  it('leaves the block empty and shows the session at its own time when it ran off-plan', () => {
+    // Planned 9-11, done 13:00-13:25.
+    const result = planVsActual(DAY, [caseStudy], [session({ startLocalMinutes: 13 * 60, endLocalMinutes: 13 * 60 + 25 })]);
+    expect(result.fills[0]).toMatchObject({ focusedSeconds: 0, share: 0, sessions: [] });
+    expect(result.unplanned.map((s) => s.startLocalMinutes)).toEqual([13 * 60]);
+    expect(result.totals).toMatchObject({ focusedSeconds: 25 * MIN, unplannedSeconds: 25 * MIN });
+  });
+
+  it('fills the block a session overlaps most when it straddles two', () => {
+    const next = { ...caseStudy, startMinutes: 11 * 60, endMinutes: 12 * 60 };
+    // 10:50-11:30: 10 minutes in the first block, 30 in the next.
+    const result = planVsActual(DAY, [caseStudy, next], [
+      session({ durationSeconds: 40 * MIN, startLocalMinutes: 10 * 60 + 50, endLocalMinutes: 11 * 60 + 30 }),
+    ]);
+    expect(result.fills.map((f) => f.focusedSeconds)).toEqual([0, 40 * MIN]);
+  });
+
+  it("puts off-plan focus in the task's any-time block when it has one", () => {
+    const anyTime = { ...caseStudy, startMinutes: null, endMinutes: null };
+    const result = planVsActual(DAY, [caseStudy, anyTime], [session({ startLocalMinutes: 20 * 60, endLocalMinutes: 20 * 60 + 25 })]);
+    expect(result.fills.map((f) => f.focusedSeconds)).toEqual([0, 25 * MIN]);
+    expect(result.unplanned).toEqual([]);
   });
 
   it('shows nothing for an empty day', () => {

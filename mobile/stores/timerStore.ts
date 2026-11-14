@@ -123,6 +123,12 @@ interface TimerState {
   complete: () => void;
   skip: () => void;
   reset: () => void;
+  /**
+   * While nothing runs, show the next focus session's real length: the next
+   * piece of the selected task's estimate, else the session length. start()
+   * still decides the length it runs for.
+   */
+  previewFocusLength: () => void;
   clearUserData: (userId: string) => Promise<void>;
   setWorkDuration: (minutes: number) => void;
   setShortBreakDuration: (minutes: number) => void;
@@ -453,6 +459,15 @@ export const useTimerStore = create<TimerState>((set, get) => ({
       stopwatchElapsed: 0,
       plannedFocusSeconds: null,
     });
+  },
+
+  previewFocusLength: () => {
+    const { status, currentPhase, mode, settings, timeLeft, plannedFocusSeconds } = get();
+    if (status !== 'idle' || currentPhase !== 'focus' || mode !== 'pomodoro') return;
+    const planned = plannedFocusForSelectedTask(settings);
+    const next = planned ?? settings.workDuration;
+    if (next === timeLeft && planned === plannedFocusSeconds) return;
+    set({ timeLeft: next, plannedFocusSeconds: planned });
   },
 
   setWorkDuration: (minutes: number) => {

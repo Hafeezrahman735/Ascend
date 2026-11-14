@@ -133,7 +133,8 @@ export function recurringStats(task: Rule, done: ReadonlySet<string>, today: str
   for (let day = first; day <= today; day = shiftDateKey(day, 1)) {
     const isDone = done.has(day);
     const scheduled = isScheduledOn(task.recurringDays, day, lastDay);
-    if (scheduled && day <= windowEnd) {
+    // Today is still open: it counts once it is done, never as missed.
+    if (scheduled && (day <= windowEnd || (day === today && isDone))) {
       scheduledDays += 1;
       if (isDone) doneOnSchedule += 1;
     }
@@ -281,9 +282,9 @@ export function withRecurringStats<T extends Task>(task: T, state: RecurringStat
     doneOnSchedule: state.doneOnSchedule,
     missedDays: state.missedDays,
     seriesFinished: isSeriesFinished(task, today),
-    // Yesterday can still be ticked: scheduled, inside the task's life, not done.
-    yesterdayOpen: !task.isCompleted
-      && !state.done.has(yesterday)
+    // Yesterday can still be ticked: scheduled, inside the task's life (a
+    // completed series ends on its completion day), not done.
+    yesterdayOpen: !state.done.has(yesterday)
       && isScheduledOn(task.recurringDays, yesterday, lastDay)
       && yesterday >= earliestCreationDay(task.createdAt),
   };

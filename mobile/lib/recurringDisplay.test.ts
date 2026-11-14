@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  templatesWithoutTodayRow, daysUntil, nextOccurrenceLabel,
+  templatesWithoutTodayRow, daysUntil, nextOccurrenceLabel, canMarkDay,
   type RecurringTemplate,
 } from './recurringDisplay';
 import type { Task } from '../types';
@@ -135,5 +135,27 @@ describe('nextOccurrenceLabel — finished and completed series (tasks-recurring
       template({ id: 'a', isCompleted: true, seriesFinished: true, dueDate: '2026-08-01T00:00:00.000Z' }),
       TODAY,
     )).toBe('Series completed');
+  });
+});
+
+describe('canMarkDay', () => {
+  const TODAY = '2026-11-14';
+  const YESTERDAY = '2026-11-13';
+  const open = { completedAt: null };
+  const completedToday = { seriesCompleted: true, completedAt: `${TODAY}T12:00:00.000Z` };
+  const completedYesterday = { seriesCompleted: true, completedAt: `${YESTERDAY}T12:00:00.000Z` };
+
+  it('allows today and yesterday on an open series, nothing older or later', () => {
+    expect(canMarkDay(open, TODAY, TODAY, YESTERDAY)).toBe(true);
+    expect(canMarkDay(open, YESTERDAY, TODAY, YESTERDAY)).toBe(true);
+    expect(canMarkDay(open, '2026-11-12', TODAY, YESTERDAY)).toBe(false);
+    expect(canMarkDay(open, '2026-11-15', TODAY, YESTERDAY)).toBe(false);
+  });
+
+  it('allows a completed series up to its completion day only', () => {
+    expect(canMarkDay(completedToday, YESTERDAY, TODAY, YESTERDAY)).toBe(true);
+    expect(canMarkDay(completedToday, TODAY, TODAY, YESTERDAY)).toBe(true);
+    expect(canMarkDay(completedYesterday, YESTERDAY, TODAY, YESTERDAY)).toBe(true);
+    expect(canMarkDay(completedYesterday, TODAY, TODAY, YESTERDAY)).toBe(false);
   });
 });

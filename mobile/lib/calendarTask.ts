@@ -24,7 +24,8 @@ export function taskForCalendarItem(
   const template = templates.find((t) => t.id === id) ?? tasks.find((t) => t.id === id);
   if (!template) return null;
   const isCompleted = !!(item.data as { isCompleted?: boolean }).isCompleted;
-  return { ...template, isCompleted, isOccurrence: true, occurrenceDate: item.date };
+  // The day row's isCompleted is that day's; the series' own flag moves here.
+  return { ...template, isCompleted, isOccurrence: true, occurrenceDate: item.date, seriesCompleted: template.isCompleted };
 }
 
 export type CompletionToggle =

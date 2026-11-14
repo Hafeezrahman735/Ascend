@@ -211,19 +211,44 @@ export function summaryLine(totals: DayPlanVsActual['totals']): string | null {
   return parts.join(' · ');
 }
 
+/** Minutes a session and a timed block share on the clock. */
+function overlapMinutes(session: TimelineSession, block: PlannedBlock): number {
+  if (block.startMinutes == null || block.endMinutes == null) return 0;
+  const start = Math.max(session.startLocalMinutes, block.startMinutes);
+  const end = Math.min(session.endLocalMinutes, block.endMinutes);
+  return Math.max(0, end - start);
+}
+
 /**
- * One day's comparison. A session fills the planned block of the same task on
- * the same day, whatever time it ran; a task with two blocks that day fills the
- * first timed one, else its any-time block. Everything else that day is unplanned.
+ * The block a session fills: of its task's timed blocks that day, the one it
+ * overlaps most on the clock; with none overlapping, the task's any-time block
+ * (it has no clock, so any time that day is in it). Null: the session is
+ * unplanned, drawn at the time it really ran, and the plan stays empty.
+ */
+function fillFor(session: TimelineSession, taskFills: BlockFill[]): BlockFill | null {
+  let best: BlockFill | null = null;
+  let bestOverlap = 0;
+  for (const fill of taskFills) {
+    const overlap = overlapMinutes(session, fill.block);
+    if (overlap > bestOverlap) { best = fill; bestOverlap = overlap; }
+  }
+  return best ?? taskFills.find((f) => plannedBlockMinutes(f.block) === null) ?? null;
+}
+
+/**
+ * One day's comparison. A session fills a planned block of the same task only
+ * when it ran during the block (or the block is any-time); focus on a planned
+ * task at another time is unplanned, shown when it happened, so the plan reads
+ * as missed rather than met. Everything else that day is unplanned too.
  */
 export function planVsActual(date: string, blocks: PlannedBlock[], sessions: TimelineSession[]): DayPlanVsActual {
   const dayBlocks = blocks
     .filter((b) => b.date === date)
     .sort(compareBlocks);
-  const fillByTask = new Map<string, BlockFill>();
+  const fillsByTask = new Map<string, BlockFill[]>();
   const fills = dayBlocks.map((block) => {
     const fill: BlockFill = { block, focusedSeconds: 0, sessions: [], share: 0, overSeconds: 0 };
-    if (!fillByTask.has(block.taskId)) fillByTask.set(block.taskId, fill);
+    fillsByTask.set(block.taskId, [...(fillsByTask.get(block.taskId) ?? []), fill]);
     return fill;
   });
 
@@ -232,7 +257,7 @@ export function planVsActual(date: string, blocks: PlannedBlock[], sessions: Tim
   for (const session of sessions) {
     if (session.localDate !== date) continue;
     focusedSeconds += session.durationSeconds;
-    const fill = session.taskId ? fillByTask.get(session.taskId) : undefined;
+    const fill = session.taskId ? fillFor(session, fillsByTask.get(session.taskId) ?? []) : null;
     if (fill) {
       fill.focusedSeconds += session.durationSeconds;
       fill.sessions.push(session);

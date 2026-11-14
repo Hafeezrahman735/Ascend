@@ -41,3 +41,11 @@ describe('completionToggleFor', () => {
       .toEqual({ kind: 'occurrence', id: 'case-study', date: DAY, done: false });
   });
 });
+
+describe('taskForCalendarItem — a completed series', () => {
+  it('keeps the day’s done state and carries the series’ completion separately', () => {
+    const template = task({ id: 'inbox', isRecurring: true, isCompleted: true, completedAt: '2026-10-30T12:00:00.000Z' });
+    const item: CalendarItem = { type: 'habit_instance', date: '2026-10-29', data: { id: 'inbox', isCompleted: false } };
+    expect(taskForCalendarItem(item, [], [template])).toMatchObject({ isCompleted: false, seriesCompleted: true });
+  });
+});

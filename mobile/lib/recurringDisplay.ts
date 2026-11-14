@@ -13,6 +13,18 @@ import type { Task } from '../types';
  * this file is where the behaviour has to live to be covered at all.
  */
 
+/**
+ * Whether a recurring task's day can still be ticked or unticked, by the
+ * server's rules (completionDateError): today or yesterday only, and for a
+ * completed series no later than the day it was completed. Its completedAt is
+ * noon UTC of that local day, so the date part is the day.
+ */
+export function canMarkDay(task: Pick<Task, 'completedAt'> & { seriesCompleted?: boolean }, date: string, today: string, yesterday: string): boolean {
+  if (date !== today && date !== yesterday) return false;
+  if (!task.seriesCompleted || !task.completedAt) return true;
+  return date <= task.completedAt.substring(0, 10);
+}
+
 /** A recurring task as returned by GET /tasks/recurring. */
 export type RecurringTemplate = Task & {
   scheduledToday?: boolean;
