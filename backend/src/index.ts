@@ -20,6 +20,7 @@ import { setupCompletionRoutes } from './modules/tasks/completions';
 import { taskGoalsRouter } from './modules/taskgoals/routes';
 import { timeReportRouter } from './modules/timereport/routes';
 import { calendarRouter, calendarPublicRouter } from './modules/calendar/routes';
+import { appRouter } from './modules/app/routes';
 import { setupTimerHandlers } from './modules/timer/handlers';
 import { setupTimerRoutes } from './modules/timer/routes';
 import { handleSessionCompleted as handleAchievementsSession } from './modules/achievements/handler';
@@ -214,6 +215,8 @@ app.use('/', authRouter);
 // so it must be mounted BEFORE the auth middleware. It identifies the user from
 // the OAuth `state` parameter instead.
 app.use('/', calendarPublicRouter);
+// Public: an app too old for this server must hear so before it can sign in.
+app.use('/', appRouter);
 app.use('/', authenticateMiddleware);
 app.use('/', socialRouter);
 app.use('/', achievementsRouter);

@@ -22,6 +22,8 @@ import { useTimerLiveActivity } from '../hooks/useTimerLiveActivity';
 import { useAppForeground } from '../hooks/useAppState';
 import { log } from '../lib/log';
 import { CURRENT_TERMS_VERSION } from '../constants/legal';
+import { useUpdateRequired } from '../hooks/useUpdateRequired';
+import UpdateRequiredScreen from '../components/UpdateRequiredScreen';
 
 // Module-level flag prevents React Strict Mode from running bootstrap twice.
 let bootstrapRan = false;
@@ -63,6 +65,8 @@ function refreshBackgroundData(): void {
 export default function RootLayout() {
   const Colors = useTheme();
   const isDark = useIsDark();
+  // Before anything else: a build older than the server supports stops here.
+  const updateRequired = useUpdateRequired();
   const [isReady, setIsReady] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
 
@@ -272,6 +276,14 @@ export default function RootLayout() {
       setIsRetrying(false);
     }
   }, [isRetrying]);
+
+  if (updateRequired) {
+    return (
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <UpdateRequiredScreen required={updateRequired} />
+      </GestureHandlerRootView>
+    );
+  }
 
   if (!isReady) {
     return (
