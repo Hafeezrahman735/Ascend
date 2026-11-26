@@ -246,3 +246,16 @@ export function taskRemindersToSchedule(input: TaskReminderInput): TaskReminder[
     .sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime())
     .slice(0, MAX_TASK_REMINDERS);
 }
+
+/**
+ * When a reminder fires, for the bell sheet's Upcoming list:
+ * "Today 2:00 PM", "Tomorrow 9:00 AM", or "Thu 6:00 PM" later in the week.
+ */
+export function upcomingLabel(fireAt: Date, now: Date): string {
+  const time = fireAt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const day = getLocalDateString(fireAt);
+  const today = getLocalDateString(now);
+  if (day === today) return `Today ${time}`;
+  if (day === shiftDay(today, 1)) return `Tomorrow ${time}`;
+  return `${fireAt.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
+}

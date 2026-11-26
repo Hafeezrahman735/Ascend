@@ -4,6 +4,7 @@ import {
   MAX_TASK_REMINDERS,
   isTaskReminderId,
   taskRemindersToSchedule,
+  upcomingLabel,
   type TaskReminderInput,
   type TaskReminderPrefs,
 } from './taskReminders';
@@ -147,5 +148,18 @@ describe('the cap', () => {
     expect(out).toHaveLength(MAX_TASK_REMINDERS);
     const times = out.map((r) => r.fireAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+});
+
+describe('upcomingLabel', () => {
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+  it('names today and tomorrow, and the weekday after that', () => {
+    const today = new Date(2026, 10, 25, 14, 0);
+    const tomorrow = new Date(2026, 10, 26, 9, 0);
+    const friday = new Date(2026, 10, 27, 18, 0);
+    expect(upcomingLabel(today, NOW)).toBe(`Today ${time(today)}`);
+    expect(upcomingLabel(tomorrow, NOW)).toBe(`Tomorrow ${time(tomorrow)}`);
+    expect(upcomingLabel(friday, NOW)).toBe(`${friday.toLocaleDateString(undefined, { weekday: 'short' })} ${time(friday)}`);
   });
 });

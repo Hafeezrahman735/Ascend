@@ -7,13 +7,24 @@
  *
  * Opening it marks nothing read, so what is new stays highlighted. A row is
  * marked read when tapped; "Mark all read" in the header clears the rest.
+ *
+ * Above the inbox, "Upcoming" lists the next task reminders this phone has
+ * scheduled. They are phone notifications, not inbox rows, so without this
+ * nothing in the app shows they exist, and Expo Go never shows them at all.
  */
+import { useMemo } from 'react';
 import { View, Text, Pressable, FlatList, ActivityIndicator, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useShallow } from 'zustand/react/shallow';
 import { useSocialStore } from '../../stores/socialStore';
 import { useTheme } from '../../hooks/useTheme';
 import { timeAgo } from '../../lib/timeAgo';
+import { taskRemindersToSchedule, upcomingLabel } from '../../lib/taskReminders';
+import { useTaskReminderInput } from '../../hooks/useTaskReminders';
+import { isExpoGo } from '../../services/notifications';
+
+/** How many upcoming reminders the sheet lists. */
+const UPCOMING_SHOWN = 5;
 
 export function NotificationsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const Colors = useTheme();
@@ -28,6 +39,43 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
       markNotificationsRead: s.markNotificationsRead,
     })),
   );
+
+  const reminderInput = useTaskReminderInput();
+  const upcoming = useMemo(
+    () => (visible && reminderInput
+      ? taskRemindersToSchedule({ ...reminderInput, now: new Date() }).slice(0, UPCOMING_SHOWN)
+      : []),
+    [visible, reminderInput],
+  );
+
+  const upcomingSection = upcoming.length > 0 ? (
+    <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}>
+      <Text style={{ color: Colors.subtext, fontSize: 11, fontWeight: '700', letterSpacing: 1, marginBottom: 6 }}>UPCOMING</Text>
+      {upcoming.map((r) => {
+        const when = upcomingLabel(r.fireAt, new Date());
+        return (
+          <View
+            key={r.identifier}
+            accessible
+            accessibilityLabel={`Reminder ${when}: ${r.title}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+          >
+            <Ionicons name="alarm-outline" size={16} color={Colors.subtext} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: Colors.text, fontSize: 13.5 }} numberOfLines={1}>{r.title}</Text>
+              <Text style={{ color: Colors.subtext, fontSize: 11, marginTop: 2 }}>{when}</Text>
+            </View>
+          </View>
+        );
+      })}
+      {isExpoGo && (
+        <Text style={{ color: Colors.subtext, fontSize: 11, marginTop: 4 }}>
+          Expo Go can't show phone notifications. These fire on an installed build.
+        </Text>
+      )}
+      <View style={{ height: 0.5, backgroundColor: Colors.BORDER_SOFT, marginTop: 8 }} />
+    </View>
+  ) : null;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -56,13 +104,17 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
             </Pressable>
           </View>
           {inbox.notifications.length === 0 ? (
+            <View>
+            {upcomingSection}
             <View style={{ alignItems: 'center', paddingVertical: 40 }}>
               <Text style={{ color: Colors.subtext, fontSize: 13 }}>No notifications yet</Text>
+            </View>
             </View>
           ) : (
             <FlatList
               data={inbox.notifications}
               keyExtractor={(item) => item.id}
+              ListHeaderComponent={upcomingSection ?? undefined}
               contentContainerStyle={{ paddingBottom: 32 }}
               // Older pages load as the list nears its end; the cursor is
               // null once the oldest notification is on screen.
