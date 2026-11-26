@@ -1,11 +1,37 @@
 import { useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { getNotificationType, isExpoGo } from '../services/notifications';
+import { getNotificationTarget, isExpoGo, type LocalNotificationType } from '../services/notifications';
+import { useTaskStore } from '../stores/taskStore';
 import { log } from '../lib/log';
 
 /**
- * Handles what happens when the user taps a timer notification (from the lock
+ * Where each notification lands when tapped: somewhere you can act on it.
+ * Timer alarms, the daily nudge, the streak and a planned block open Focus;
+ * a goal or a due date opens Today; the weekly review opens the calendar week.
+ */
+function destinationFor(type: LocalNotificationType | null): string | null {
+  switch (type) {
+    case 'focus_complete':
+    case 'break_complete':
+    case 'daily_reminder':
+    case 'streak_at_risk':
+    case 'task_block':
+    case 'task_block_missed':
+      return '/(tabs)/focus';
+    case 'goal_due':
+    case 'task_due_tomorrow':
+    case 'task_overdue':
+      return '/(tabs)';
+    case 'weekly_review':
+      return '/(tabs)/calendar?view=week';
+    default:
+      return null;
+  }
+}
+
+/**
+ * Handles what happens when the user taps a notification (from the lock
  * screen, background, or a cold launch), plus foreground receipt logging.
  */
 export function useNotificationListener(): void {
@@ -17,17 +43,14 @@ export function useNotificationListener(): void {
     // Fired when the user taps a notification — works backgrounded, closed, or
     // on the lock screen.
     const tapSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const type = getNotificationType(response);
+      const { type, taskId } = getNotificationTarget(response);
+      const destination = destinationFor(type);
 
-      // Each notification type lands where you can act on it: a timer alarm on
-      // the timer, a goal due-date reminder on Today, which owns goals and is
-      // the /(tabs) index route.
-      const destination =
-        type === 'focus_complete' || type === 'break_complete' || type === 'daily_reminder'
-          ? '/(tabs)/focus'
-          : type === 'goal_due'
-            ? '/(tabs)'
-            : null;
+      // A planned block lands on Focus with its task loaded, ready to start.
+      // Skipped while a session is running: selectTask refuses then.
+      if (taskId && (type === 'task_block' || type === 'task_block_missed')) {
+        useTaskStore.getState().selectTask(taskId);
+      }
 
       if (destination) {
         // On a cold launch the router may not be ready yet — retry once.

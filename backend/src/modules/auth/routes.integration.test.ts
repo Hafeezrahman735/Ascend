@@ -133,6 +133,17 @@ describe('GET /auth/me', () => {
     expect(res.body.data.id ?? res.body.data.user?.id).toBe(user.id);
   });
 
+  it('sends the last active day as a plain date, or null before any session', async () => {
+    const user = await createUser();
+    const before = await authed(user).get('/auth/me');
+    expect(before.body.data.lastActiveDay).toBeNull();
+
+    await prisma.user.update({ where: { id: user.id }, data: { lastActiveDate: new Date('2026-11-24T00:00:00.000Z') } });
+    const after = await authed(user).get('/auth/me');
+
+    expect(after.body.data.lastActiveDay).toBe('2026-11-24');
+  });
+
   it('rejects a request with no token', async () => {
     const res = await request(app).get('/auth/me');
     expect(res.status).toBe(401);

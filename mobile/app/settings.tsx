@@ -21,7 +21,7 @@ import { api } from '../services/api';
 import { clearSessionOutbox } from '../services/sessionOutbox';
 import { useGamificationStore } from '../stores/gamificationStore';
 import { useUserProfileStore } from '../stores/userProfileStore';
-import { useUserSettingsStore } from '../stores/userSettingsStore';
+import { useUserSettingsStore, type SettingsData } from '../stores/userSettingsStore';
 import { getRank, RANK_META } from '../lib/rank';
 import { useCalendarStore } from '../stores/calendarStore';
 import { useTimerStore } from '../stores/timerStore';
@@ -55,6 +55,17 @@ const AVATAR_EMOJIS = [
   '🦋', '🐙', '🦚', '🐻', '🦝', '🐵',
   '🐼', '🦄', '🐧', '🦭', '🐯', '🦦',
   '🐨', '🦩', '🐝', '🐲', '🦕', '🐬',
+];
+
+type ReminderKey = Extract<keyof SettingsData, `remind${'PlannedWork' | 'MissedBlock' | 'DueDates' | 'StreakAtRisk' | 'WeeklyReview'}`>;
+
+/** The Reminders section, in the order the day runs. */
+const REMINDER_ROWS: { key: ReminderKey; label: string; subtitle: string }[] = [
+  { key: 'remindPlannedWork', label: 'Planned work', subtitle: 'When a work block or a repeating task starts' },
+  { key: 'remindMissedBlock', label: 'Missed start', subtitle: '15 minutes in, if you have not started' },
+  { key: 'remindDueDates', label: 'Due dates', subtitle: 'The day before, and the day after if missed' },
+  { key: 'remindStreakAtRisk', label: 'Streak at risk', subtitle: '8pm, if you have not focused today' },
+  { key: 'remindWeeklyReview', label: 'Weekly review', subtitle: 'Sunday 6pm: your week, planned vs actual' },
 ];
 
 function formatReminderTime(hour: number, minute: number): string {
@@ -424,6 +435,11 @@ export default function SettingsScreen() {
       shareFocusStats: s.shareFocusStats,
       alarmSound: s.alarmSound,
       alarmOverridesSilent: s.alarmOverridesSilent,
+      remindPlannedWork: s.remindPlannedWork,
+      remindMissedBlock: s.remindMissedBlock,
+      remindDueDates: s.remindDueDates,
+      remindStreakAtRisk: s.remindStreakAtRisk,
+      remindWeeklyReview: s.remindWeeklyReview,
       load: s.load,
       update: s.update,
     })),
@@ -739,6 +755,30 @@ export default function SettingsScreen() {
               />
             }
           />
+        </SettingsCard>
+
+        {/* Reminders about planned work. Scheduled on this phone, so they
+            are this phone's settings (see lib/taskReminders.ts). */}
+        <SectionTitle title="Reminders" />
+        <SettingsCard>
+          {REMINDER_ROWS.map((row, i) => (
+            <View key={row.key}>
+              {i > 0 && <Divider />}
+              <SettingsRow
+                label={row.label}
+                subtitle={row.subtitle}
+                rightComponent={
+                  <Switch
+                    value={settings[row.key]}
+                    onValueChange={(v) => { if (user) settings.update(user.id, { [row.key]: v }); }}
+                    trackColor={{ false: Colors.inactive, true: Colors.primary }}
+                    thumbColor="white"
+                    accessibilityLabel={row.label}
+                  />
+                }
+              />
+            </View>
+          ))}
         </SettingsCard>
 
         {/* Focus Mode — silencing everything ELSE during a session. Sits with

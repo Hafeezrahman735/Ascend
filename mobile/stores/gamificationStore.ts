@@ -10,6 +10,11 @@ interface GamificationStoreState {
   xp: number;
   currentStreak: number;
   longestStreak: number;
+  /**
+   * Local day of the last focus session ('YYYY-MM-DD'), from any device.
+   * The streak-at-risk reminder is skipped once this is today.
+   */
+  lastActiveDay: string | null;
   totalSessions: number;
   totalFocusMinutes: number;
   achievements: Achievement[];
@@ -56,6 +61,7 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
   xp: 0,
   currentStreak: 0,
   longestStreak: 0,
+  lastActiveDay: null,
   totalSessions: 0,
   totalFocusMinutes: 0,
   achievements: [],
@@ -75,6 +81,7 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
           xp: res.data.xp ?? 0,
           currentStreak: res.data.currentStreak ?? 0,
           longestStreak: res.data.longestStreak ?? 0,
+          lastActiveDay: res.data.lastActiveDay ?? null,
           totalSessions: res.data.totalSessions ?? 0,
           totalFocusMinutes: Math.floor((res.data.totalFocusTime ?? 0) / 60),
         });
@@ -148,6 +155,7 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
       xp: reward.totalXP,
       currentStreak: reward.newStreak,
       longestStreak: reward.longestStreak,
+      lastActiveDay: getLocalDateString(),
       totalSessions: state.totalSessions + 1,
       totalFocusMinutes: state.totalFocusMinutes + Math.floor(durationSeconds / 60),
       pendingRewards: [...state.pendingRewards, reward],
@@ -193,6 +201,7 @@ export const useGamificationStore = create<GamificationStoreState>((set, get) =>
       xp: 0,
       currentStreak: 0,
       longestStreak: 0,
+      lastActiveDay: null,
       totalSessions: 0,
       totalFocusMinutes: 0,
       achievements: [],

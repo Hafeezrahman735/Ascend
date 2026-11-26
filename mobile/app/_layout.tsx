@@ -17,6 +17,7 @@ import { useTheme, useIsDark } from '../hooks/useTheme';
 import UnlockOverlay from '../components/achievements/UnlockOverlay';
 import { setupNotifications, configureNotificationHandler } from '../services/notifications';
 import { useNotificationListener } from '../hooks/useNotificationListener';
+import { useTaskReminders } from '../hooks/useTaskReminders';
 import { useTimerNotifications } from '../hooks/useTimerNotifications';
 import { useTimerLiveActivity } from '../hooks/useTimerLiveActivity';
 import { useAppForeground } from '../hooks/useAppState';
@@ -88,6 +89,8 @@ export default function RootLayout() {
   // they stay alive across tab navigation — never inside the timer screen.
   useTimerNotifications();
   useNotificationListener();
+  // Work block, recurring time, due date and streak reminders, for this phone.
+  useTaskReminders();
 
   // Mirrors the running session onto the Lock Screen and Dynamic Island. Root
   // level for the same reason as the notifications above: the card has to

@@ -351,6 +351,10 @@ authRouter.post('/auth/logout', async (req: Request, res: Response) => {
           xp: user.xp,
           currentStreak: user.currentStreak,
           longestStreak: user.longestStreak,
+          // The local day of the last focus session, 'YYYY-MM-DD'. Stored as
+          // midnight UTC of that day, so the UTC date is the day itself. The
+          // app's streak-at-risk reminder reads it to see if today is done.
+          lastActiveDay: user.lastActiveDate ? user.lastActiveDate.toISOString().slice(0, 10) : null,
           totalSessions: user.totalSessions,
           totalFocusTime: user.totalFocusTime,
           publicProfile: user.publicProfile,

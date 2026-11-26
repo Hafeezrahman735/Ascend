@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from '../services/api';
 import { fetchMe, invalidateMe } from '../services/me';
 
-import { applyDailyReminder } from '../services/notifications';
+import { applyDailyReminder, applyWeeklyReview } from '../services/notifications';
 
 export interface SettingsData {
   // Social & privacy — synced to the backend (User columns).
@@ -51,6 +51,21 @@ export interface SettingsData {
    * timerNotificationSound in lib/alarmPolicy.ts.
    */
   alarmOverridesSilent: boolean;
+  /**
+   * Phone reminders about planned work (lib/taskReminders.ts). Local-only,
+   * like `alarmSound`: the reminders are scheduled on this phone, so whether
+   * it shows them is this phone's setting, not the account's.
+   */
+  /** A work block's or a recurring task's start time. */
+  remindPlannedWork: boolean;
+  /** 15 minutes into a planned block with no session started. */
+  remindMissedBlock: boolean;
+  /** 9am the day before a due date, and the day after a missed one. */
+  remindDueDates: boolean;
+  /** 8pm when there is a streak and no focus session yet today. */
+  remindStreakAtRisk: boolean;
+  /** Sunday 6pm: the week's plan vs actual. */
+  remindWeeklyReview: boolean;
 }
 
 interface UserSettingsState extends SettingsData {
@@ -82,6 +97,12 @@ const DEFAULTS: SettingsData = {
   // Overriding the switch they just flipped is a real imposition, which is why it
   // is a setting rather than a hardcoded behaviour.
   alarmOverridesSilent: true,
+  // All on: each one was asked for, and each can be switched off in Settings.
+  remindPlannedWork: true,
+  remindMissedBlock: true,
+  remindDueDates: true,
+  remindStreakAtRisk: true,
+  remindWeeklyReview: true,
 };
 
 // Which keys belong to each backend surface.
@@ -174,6 +195,7 @@ export const useUserSettingsStore = create<UserSettingsState>((set, get) => ({
     // 3) Apply the daily reminder based on the resolved settings.
     const s = get();
     applyDailyReminder(s.notifyDailyReminder, s.dailyReminderHour, s.dailyReminderMinute);
+    applyWeeklyReview(s.remindWeeklyReview);
   },
 
   update: async (userId: string, updates: Partial<SettingsData>) => {
@@ -207,6 +229,7 @@ export const useUserSettingsStore = create<UserSettingsState>((set, get) => ({
     if (hasAny(updates, REMINDER_KEYS)) {
       applyDailyReminder(data.notifyDailyReminder, data.dailyReminderHour, data.dailyReminderMinute);
     }
+    if ('remindWeeklyReview' in updates) applyWeeklyReview(data.remindWeeklyReview);
   },
 
   reset: () => set({ ...DEFAULTS, isLoaded: false }),

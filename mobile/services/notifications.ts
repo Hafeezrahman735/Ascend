@@ -11,6 +11,7 @@ import { api } from './api';
 import { log } from '../lib/log';
 import type { TaskGoal } from '../types';
 import { goalRemindersToSchedule, isGoalReminderId } from '../lib/goalReminders';
+import { isTaskReminderId, type TaskReminder, type TaskReminderType } from '../lib/taskReminders';
 import type { TimerChannel, TimerNotificationSound } from '../lib/alarmPolicy';
 
 // Expo Go (SDK 53+) no longer supports push notifications and warns on local
@@ -399,13 +400,98 @@ export async function cancelGoalReminders(): Promise<void> {
   }
 }
 
+/** Cancel every pending notification whose identifier `owns` matches. */
+async function cancelOwned(owns: (identifier: string) => boolean): Promise<void> {
+  const pending = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.allSettled(
+    pending
+      .filter((n) => owns(n.identifier))
+      .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+  );
+}
+
 /**
- * Extract the notification type from a tap response, for navigation routing.
+ * Replace the pending task reminders with `wanted` (lib/taskReminders).
+ *
+ * Reconciles the same way as syncGoalReminders: cancel every reminder this
+ * feature owns, then schedule the wanted set. Never fatal: a missing reminder
+ * is a worse day, not a broken app.
  */
-export function getNotificationType(
+export async function syncTaskReminders(wanted: TaskReminder[]): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    await cancelOwned(isTaskReminderId);
+    for (const r of wanted) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.identifier,
+        content: {
+          title: r.title,
+          body: r.body,
+          data: { type: r.type, taskId: r.taskId },
+          ...(Platform.OS === 'android' && { channelId: ANDROID_CHANNEL }),
+        },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fireAt },
+      });
+    }
+    log('[notifications] task reminders synced:', wanted.length);
+  } catch (err) {
+    console.warn('[notifications] task reminder sync failed:', err);
+  }
+}
+
+/** Drop every task reminder — on logout. */
+export async function cancelTaskReminders(): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    await cancelOwned(isTaskReminderId);
+  } catch (err) {
+    console.warn('[notifications] task reminder cancel failed:', err);
+  }
+}
+
+const WEEKLY_REVIEW_ID = 'ascend-weekly-review';
+/** Sunday at 18:00 local. Expo counts weekdays from 1 = Sunday. */
+const WEEKLY_REVIEW = { weekday: 1, hour: 18, minute: 0 } as const;
+
+/** Schedule the repeating Sunday review when on, cancel it when off. */
+export async function applyWeeklyReview(enabled: boolean): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(WEEKLY_REVIEW_ID).catch(() => {});
+    if (!enabled) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: WEEKLY_REVIEW_ID,
+      content: {
+        title: 'Your week: planned vs actual',
+        body: 'See what you planned, what you did, and plan next week.',
+        data: { type: 'weekly_review' },
+        ...(Platform.OS === 'android' && { channelId: ANDROID_CHANNEL }),
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, ...WEEKLY_REVIEW },
+    });
+  } catch (err) {
+    console.warn('[notifications] weekly review schedule failed:', err);
+  }
+}
+
+export type LocalNotificationType =
+  | 'focus_complete'
+  | 'break_complete'
+  | 'daily_reminder'
+  | 'goal_due'
+  | 'weekly_review'
+  | TaskReminderType;
+
+/**
+ * Extract the notification type, and the task it is about, from a tap.
+ */
+export function getNotificationTarget(
   response: Notifications.NotificationResponse,
-): 'focus_complete' | 'break_complete' | 'daily_reminder' | 'goal_due' | null {
+): { type: LocalNotificationType | null; taskId: string | null } {
   const data = response.notification.request.content.data;
-  if (!data) return null;
-  return (data.type as 'focus_complete' | 'break_complete' | 'daily_reminder' | 'goal_due') ?? null;
+  if (!data) return { type: null, taskId: null };
+  return {
+    type: (data.type as LocalNotificationType) ?? null,
+    taskId: typeof data.taskId === 'string' ? data.taskId : null,
+  };
 }

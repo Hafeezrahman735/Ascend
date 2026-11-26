@@ -129,6 +129,8 @@ export interface UserGamification {
   longestStreak: number;
   totalSessions: number;
   totalFocusTime: number;
+  /** Local day of the last focus session, 'YYYY-MM-DD'; missing on older servers. */
+  lastActiveDay?: string | null;
 }
 
 export interface AnalyticsSummary {

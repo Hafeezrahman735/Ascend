@@ -3,7 +3,7 @@ import {
   View, Text, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, AccessibilityInfo,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useShallow } from 'zustand/react/shallow';
 import { useCalendarStore } from '../../stores/calendarStore';
@@ -49,6 +49,9 @@ export default function CalendarScreen() {
 
   // Plan opens first: what needs doing comes before which day it lands on.
   const [viewMode, setViewMode] = useState<CalendarViewMode>('planning');
+  // The weekly review notification opens /(tabs)/calendar?view=week. The
+  // param is cleared once used, so later visits open where they normally do.
+  const { view } = useLocalSearchParams<{ view?: string }>();
   const [anchorDate, setAnchorDate] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
 
@@ -125,6 +128,15 @@ export default function CalendarScreen() {
     useCallback(() => {
       if (useCalendarStore.getState().isStale) loadVisibleRange();
     }, [loadVisibleRange]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (view !== 'week') return;
+      setViewMode('week');
+      setAnchorDate(new Date());
+      router.setParams({ view: undefined });
+    }, [view, router]),
   );
 
   const onRefresh = useCallback(async () => {
