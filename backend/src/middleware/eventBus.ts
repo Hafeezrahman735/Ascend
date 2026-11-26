@@ -8,7 +8,15 @@ export const EventTypes = {
   ACHIEVEMENT_UNLOCKED: 'achievement.unlocked',
   FEED_CREATE: 'feed.create',
   POST_CREATED: 'post.created',
+  USER_FOLLOWED: 'user.followed',
 } as const;
+
+/** Someone started following someone: a new follow, never a repeat. */
+export interface UserFollowedEvent {
+  followerId: string;
+  followerUsername: string;
+  followingId: string;
+}
 
 export interface SessionCompletedEvent {
   userId: string;

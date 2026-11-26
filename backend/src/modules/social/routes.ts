@@ -660,6 +660,31 @@ socialRouter.get('/social/search', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Tells the followed user, unless either has blocked the other: a block
+ * means neither should hear about the other at all.
+ */
+async function announceFollow(followerId: string, followingId: string): Promise<void> {
+  const [follower, block] = await Promise.all([
+    prisma.user.findUnique({ where: { id: followerId }, select: { username: true } }),
+    prisma.userBlock.findFirst({
+      where: {
+        OR: [
+          { blockerId: followerId, blockedId: followingId },
+          { blockerId: followingId, blockedId: followerId },
+        ],
+      },
+      select: { id: true },
+    }),
+  ]);
+  if (!follower || block) return;
+  eventBus.emit(EventTypes.USER_FOLLOWED, {
+    followerId,
+    followerUsername: follower.username,
+    followingId,
+  });
+}
+
 socialRouter.post('/social/follow/:userId', async (req: Request, res: Response) => {
   try {
     const followerId = authenticate(req);
@@ -676,11 +701,20 @@ socialRouter.post('/social/follow/:userId', async (req: Request, res: Response) 
       return;
     }
 
-    await prisma.follow.upsert({
-      where: { followerId_followingId: { followerId, followingId } },
-      create: { followerId, followingId },
-      update: {},
-    });
+    // create + swallow P2002 rather than upsert, as for reports: only a NEW
+    // follow notifies, so a repeat tap stays a quiet no-op.
+    let isNewFollow = true;
+    try {
+      await prisma.follow.create({ data: { followerId, followingId } });
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        isNewFollow = false;
+      } else {
+        throw err;
+      }
+    }
+
+    if (isNewFollow) await announceFollow(followerId, followingId);
 
     res.json({ success: true, data: { isFollowing: true } });
   } catch (error) {

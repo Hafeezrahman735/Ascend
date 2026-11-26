@@ -64,6 +64,7 @@ export function allowsEvent(
       return prefs.achievements;
     case 'friend.session_started':
     case 'post.created':
+    case 'user.followed':
       return prefs.friends;
     default:
       return true;

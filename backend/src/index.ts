@@ -267,6 +267,10 @@ eventBus.on(EventTypes.POST_CREATED, (payload) => {
   handleAllNotifications(EventTypes.POST_CREATED, payload).catch((err) => console.error('Notifications handler error:', err));
 });
 
+eventBus.on(EventTypes.USER_FOLLOWED, (payload) => {
+  handleAllNotifications(EventTypes.USER_FOLLOWED, payload).catch((err) => console.error('Notifications handler error:', err));
+});
+
 // Unknown paths. Without this they fall through to authenticateMiddleware's
 // mount at '/', so a typo'd URL answered 401 "No token provided" instead of 404
 // — confusing to debug and misleading in logs.

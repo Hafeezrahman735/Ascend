@@ -732,8 +732,8 @@ export default function SettingsScreen() {
           ) : null}
           <Divider />
           <SettingsRow
-            label="Posts From People You Follow"
-            subtitle="When someone you follow shares a post"
+            label="Friends"
+            subtitle="New followers, and posts from people you follow"
             rightComponent={
               <Switch
                 value={settings.notifyFriendActivity}

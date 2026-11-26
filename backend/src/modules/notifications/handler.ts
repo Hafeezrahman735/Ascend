@@ -3,11 +3,37 @@ import {
   TaskGoalCompletedEvent,
   AchievementUnlockedEvent,
   PostCreatedEvent,
+  UserFollowedEvent,
 } from '../../middleware/eventBus';
 import { prisma } from '../../lib/prisma';
 import { shouldNotify, allowsEvent } from './service';
 import { pruneNotifications } from '../../lib/retention';
 const expo = new Expo();
+
+/**
+ * A follow, unfollow and follow again inside this window notifies once.
+ * Without it, toggling follow would be a way to ping someone repeatedly.
+ */
+export const FOLLOW_NOTIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function followedTitle(username: string): string {
+  return `${username} followed you`;
+}
+
+async function notifyFollowed(p: UserFollowedEvent): Promise<void> {
+  const title = followedTitle(p.followerUsername);
+  const recent = await prisma.notification.findFirst({
+    where: {
+      userId: p.followingId,
+      type: 'new_follower',
+      title,
+      createdAt: { gte: new Date(Date.now() - FOLLOW_NOTIFY_WINDOW_MS) },
+    },
+    select: { id: true },
+  });
+  if (recent) return;
+  await storeAndNotify(p.followingId, 'new_follower', title, '', 'user.followed');
+}
 
 async function sendPushNotification(
   pushToken: string | null,
@@ -183,6 +209,10 @@ export async function handleAllNotifications(
     }
     // 'friend.goal_completed' removed with the session-target goal system —
     // TaskGoal has no friend-visible completion to notify on.
+    case 'user.followed': {
+      await notifyFollowed(payload as UserFollowedEvent);
+      break;
+    }
     case 'post.created': {
       const p = payload as PostCreatedEvent;
       const preview = p.caption?.trim()
