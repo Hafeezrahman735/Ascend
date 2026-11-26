@@ -13,7 +13,7 @@ import {
   PublicUserProfile,
 } from '../types';
 import { api } from '../services/api';
-import { appendNotificationPage, parseNotificationPage, type NotificationRow } from '../lib/notificationPages';
+import { appendNotificationPage, markOneRead, parseNotificationPage, type NotificationRow } from '../lib/notificationPages';
 
 /**
  * The non-group feed URL for a scope.
@@ -80,6 +80,7 @@ interface SocialState {
   setFeedScope: (scope: 'public' | 'following') => void;
   fetchFocusLeaderboard: (scope: string, period: string) => Promise<void>;
   markNotificationsRead: () => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>;
   fetchNotifications: () => Promise<void>;
   fetchMoreNotifications: () => Promise<void>;
 
@@ -489,11 +490,25 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       notifications: state.notifications.map((n) => ({ ...n, isRead: true })),
       unreadCount: 0,
     }));
-    try {
-      await api.post('/notifications/read-all', {});
-    } catch {
-      // silent — optimistic update already applied
+    const response = await api.post('/notifications/read-all', {});
+    if (!response.success) {
+      // Put back what the server really holds rather than show a false zero.
+      console.warn('[social] markNotificationsRead failed:', response.error);
+      await get().fetchNotifications();
     }
+  },
+
+  markNotificationRead: async (id) => {
+    const { list, wasUnread } = markOneRead(get().notifications, id);
+    if (!wasUnread) return;
+    set((state) => ({ notifications: list, unreadCount: Math.max(0, state.unreadCount - 1) }));
+    const response = await api.post<{ id: string; unreadCount: number }>(`/notifications/${id}/read`, {});
+    if (!response.success) {
+      console.warn('[social] markNotificationRead failed:', response.error);
+      await get().fetchNotifications();
+      return;
+    }
+    if (typeof response.data?.unreadCount === 'number') set({ unreadCount: response.data.unreadCount });
   },
 
   fetchNotifications: async () => {

@@ -126,6 +126,35 @@ notificationsRouter.post('/notifications/read-all', async (req: Request, res: Re
   }
 });
 
+/**
+ * Marks one notification read, when it is tapped in the inbox.
+ *
+ * Scoped by user in the same write, so another user's id simply matches
+ * nothing and reads as 404 — the route never reveals that the id exists.
+ * Already-read is not an error: a second tap is harmless.
+ */
+notificationsRouter.post('/notifications/:id/read', async (req: Request, res: Response) => {
+  try {
+    const userId = authenticate(req);
+    const id = z.string().uuid().parse(req.params.id);
+    const { count } = await prisma.notification.updateMany({
+      where: { id, userId },
+      data: { isRead: true },
+    });
+    if (count === 0) {
+      res.status(404).json({ success: false, error: 'Notification not found' });
+      return;
+    }
+    const unreadCount = await prisma.notification.count({ where: { userId, isRead: false } });
+    res.json({ success: true, data: { id, unreadCount } });
+  } catch (error) {
+    if (handleZodError(res, error)) return;
+    if (handleAuthError(res, error)) return;
+    console.error('Mark notification read error:', error);
+    res.status(500).json({ success: false, error: 'Internal server error' });
+  }
+});
+
 notificationsRouter.post('/notifications/push-token', async (req: Request, res: Response) => {
   try {
     const userId = authenticate(req);

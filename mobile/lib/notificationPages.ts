@@ -76,3 +76,18 @@ export function appendNotificationPage(
   const seen = new Set(existing.map((n) => n.id));
   return [...existing, ...older.filter((n) => !seen.has(n.id))];
 }
+
+/**
+ * Marks one notification read in what is shown.
+ *
+ * `wasUnread` says whether the badge should drop by one: a second tap on a
+ * read row, or an id no longer in the list, must not lower it again.
+ */
+export function markOneRead(
+  list: InAppNotification[],
+  id: string,
+): { list: InAppNotification[]; wasUnread: boolean } {
+  const target = list.find((n) => n.id === id);
+  if (!target || target.isRead) return { list, wasUnread: false };
+  return { list: list.map((n) => (n.id === id ? { ...n, isRead: true } : n)), wasUnread: true };
+}

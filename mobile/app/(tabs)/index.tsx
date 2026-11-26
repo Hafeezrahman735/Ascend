@@ -1271,13 +1271,11 @@ export default function TasksScreen() {
   // fetch would leave the badge stale after the first visit.
   const unreadCount = useSocialStore((s) => s.unreadCount);
   const fetchNotifications = useSocialStore((s) => s.fetchNotifications);
-  const markNotificationsRead = useSocialStore((s) => s.markNotificationsRead);
   const [showInbox, setShowInbox] = useState(false);
   useFocusEffect(useCallback(() => { fetchNotifications(); }, [fetchNotifications]));
-  const openInbox = useCallback(() => {
-    markNotificationsRead();
-    setShowInbox(true);
-  }, [markNotificationsRead]);
+  // Opening no longer marks everything read: what is new stays highlighted
+  // until it is tapped or "Mark all read" is pressed in the sheet.
+  const openInbox = useCallback(() => setShowInbox(true), []);
 
   const handleComplete = useCallback(async (taskId: string) => {
     const task = tasks.find((t) => t.id === taskId);

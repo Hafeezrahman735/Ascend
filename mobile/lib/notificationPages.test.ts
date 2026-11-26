@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   appendNotificationPage,
+  markOneRead,
   parseNotificationPage,
   toInAppNotification,
   type NotificationRow,
@@ -63,5 +64,25 @@ describe('appendNotificationPage', () => {
     const older = [row('b'), row('c')].map(toInAppNotification);
 
     expect(appendNotificationPage(first, older).map((n) => n.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('markOneRead', () => {
+  const list = [row('a'), row('b', true)].map(toInAppNotification);
+
+  it('marks only that row and reports it was unread', () => {
+    const result = markOneRead(list, 'a');
+    expect(result.wasUnread).toBe(true);
+    expect(result.list.map((n) => n.isRead)).toEqual([true, true]);
+    expect(list[0].isRead).toBe(false);
+  });
+
+  it('does nothing for a row already read', () => {
+    const result = markOneRead(list, 'b');
+    expect(result).toEqual({ list, wasUnread: false });
+  });
+
+  it('does nothing for an id not in the list', () => {
+    expect(markOneRead(list, 'zzz')).toEqual({ list, wasUnread: false });
   });
 });

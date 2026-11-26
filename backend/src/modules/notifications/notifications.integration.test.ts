@@ -127,3 +127,53 @@ describe('GET /notifications — unread count', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('POST /notifications/:id/read', () => {
+  it('marks only that notification read and returns the new unread total', async () => {
+    const user = await createUser();
+    await seed(user, 3);
+    const target = await prisma.notification.findFirstOrThrow({ where: { userId: user.id, title: 'N1' } });
+
+    const res = await authed(user).post(`/notifications/${target.id}/read`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ id: target.id, unreadCount: 2 });
+    const rows = await prisma.notification.findMany({ where: { userId: user.id }, orderBy: { title: 'asc' } });
+    expect(rows.map((n) => [n.title, n.isRead])).toEqual([['N0', false], ['N1', true], ['N2', false]]);
+  });
+
+  it('is harmless on a notification already read', async () => {
+    const user = await createUser();
+    await seed(user, 1, { unread: () => false });
+    const target = await prisma.notification.findFirstOrThrow({ where: { userId: user.id } });
+
+    const res = await authed(user).post(`/notifications/${target.id}/read`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.unreadCount).toBe(0);
+  });
+
+  it('answers 404 for another user’s notification and leaves it unread', async () => {
+    const me = await createUser();
+    const other = await createUser();
+    await seed(other, 1);
+    const theirs = await prisma.notification.findFirstOrThrow({ where: { userId: other.id } });
+
+    const res = await authed(me).post(`/notifications/${theirs.id}/read`);
+
+    expect(res.status).toBe(404);
+    const after = await prisma.notification.findUniqueOrThrow({ where: { id: theirs.id } });
+    expect(after.isRead).toBe(false);
+  });
+
+  it('rejects an id that is not a uuid with 400', async () => {
+    const user = await createUser();
+    const res = await authed(user).post('/notifications/not-an-id/read');
+    expect(res.status).toBe(400);
+  });
+
+  it('requires a signed-in user', async () => {
+    const res = await request(app).post('/notifications/00000000-0000-0000-0000-000000000000/read');
+    expect(res.status).toBe(401);
+  });
+});
