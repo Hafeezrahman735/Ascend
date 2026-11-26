@@ -8,6 +8,7 @@ import { MONO } from './SheetPrimitives';
 import { getLocalDateString, parseLocalDate } from '../utils/date';
 import { formatDuration } from '../lib/taskMetrics';
 import { nextFreeBlockDay, sortWorkBlocks, timedBlockMinutes, workBlockError } from '../lib/taskForm';
+import { commitStart, minutesOf } from '../lib/timeRange';
 
 /**
  * The task form's WORK BLOCKS list: when you plan to work on a one-off task,
@@ -20,6 +21,10 @@ import { nextFreeBlockDay, sortWorkBlocks, timedBlockMinutes, workBlockError } f
  *
  * One picker is open at a time. Rows stay sorted by day then start, so an
  * edit is re-sorted when its picker closes, not under the user's finger.
+ *
+ * A time wheel only moves a draft; nothing is saved until Done (iOS) or the
+ * Android dialog's OK. Done on the start sets the end from the estimated focus
+ * time and opens the end picker, so the user can keep that end or change it.
  */
 
 type Field = 'date' | 'start' | 'end';
@@ -47,6 +52,8 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
   const Colors = useTheme();
   const isDark = useIsDark();
   const [open, setOpen] = useState<{ index: number; field: Field } | null>(null);
+  // The time the open wheel shows; committed only by Done.
+  const [draft, setDraft] = useState<number | null>(null);
 
   const monoLabel = { fontSize: 10, fontWeight: '700' as const, letterSpacing: 1, color: Colors.subtext, marginBottom: 9, fontFamily: MONO };
   const total = timedBlockMinutes(blocks);
@@ -78,18 +85,34 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
     onChange(sortWorkBlocks(blocks.map((b, i) => (i === target.index ? { ...b, date: dateKeyOf(date) } : b))));
   };
 
-  const handleTime = (_event: DateTimePickerEvent, date?: Date) => {
+  const openTime = (index: number, field: 'start' | 'end') => {
+    const b = blocks[index];
+    const start = b.startMinutes ?? 9 * 60;
+    setDraft(field === 'start' ? start : b.endMinutes ?? start + 60);
+    setOpen({ index, field });
+  };
+
+  const commitTime = (target: { index: number; field: Field }, picked: number) => {
+    const b = blocks[target.index];
+    if (target.field === 'end') {
+      setOpen(null);
+      onChange(sortWorkBlocks(blocks.map((x, i) => (i === target.index ? { ...x, endMinutes: picked } : x))));
+      return;
+    }
+    const range = commitStart(picked, { start: b.startMinutes, end: b.endMinutes }, estimatedMinutes);
+    // Not re-sorted yet: the end picker opens on this same row.
+    update(target.index, { startMinutes: range.start, endMinutes: range.end });
+    setDraft(range.end);
+    setOpen({ index: target.index, field: 'end' });
+  };
+
+  const handleTime = (event: DateTimePickerEvent, date?: Date) => {
     const target = open;
-    if (Platform.OS === 'android') setOpen(null);
     if (!target || !date) return;
-    const picked = date.getHours() * 60 + date.getMinutes();
-    if (target.field === 'end') { update(target.index, { endMinutes: picked }); return; }
-    const current = blocks[target.index];
-    // First time only: derive an end so one tap already makes a valid block.
-    update(target.index, {
-      startMinutes: picked,
-      endMinutes: current.endMinutes ?? Math.min(1439, picked + (estimatedMinutes > 0 ? estimatedMinutes : 60)),
-    });
+    if (Platform.OS === 'ios') { setDraft(minutesOf(date)); return; }
+    // Android's dialog reports once: OK sets, Cancel dismisses.
+    setOpen(null);
+    if (event.type === 'set') commitTime(target, minutesOf(date));
   };
 
   const chip = (on: boolean) => ({
@@ -134,7 +157,7 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
               {timed ? (
                 <>
                   <TouchableOpacity
-                    onPress={() => setOpen({ index, field: 'start' })}
+                    onPress={() => openTime(index, 'start')}
                     accessibilityRole="button"
                     accessibilityLabel={`Start time, ${formatClock(b.startMinutes as number)}`}
                     style={chip(true)}
@@ -143,7 +166,7 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
                   </TouchableOpacity>
                   <Text style={{ color: Colors.subtext }}>–</Text>
                   <TouchableOpacity
-                    onPress={() => setOpen({ index, field: 'end' })}
+                    onPress={() => openTime(index, 'end')}
                     accessibilityRole="button"
                     accessibilityLabel={b.endMinutes == null ? 'Set end time' : `End time, ${formatClock(b.endMinutes)}`}
                     style={chip(b.endMinutes != null)}
@@ -153,7 +176,7 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
                 </>
               ) : (
                 <TouchableOpacity
-                  onPress={() => setOpen({ index, field: 'start' })}
+                  onPress={() => openTime(index, 'start')}
                   accessibilityRole="button"
                   accessibilityLabel="Any time. Set a start time"
                   style={chip(false)}
@@ -186,7 +209,7 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
                 ) : (
                   <>
                     <DateTimePicker
-                      value={minutesToDate(open.field === 'start' ? openBlock.startMinutes : openBlock.endMinutes)}
+                      value={minutesToDate(draft)}
                       mode="time"
                       display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                       onChange={handleTime}
@@ -205,8 +228,9 @@ export default function WorkBlocksEditor({ blocks, onChange, estimatedMinutes }:
                       )}
                       {Platform.OS === 'ios' && (
                         <TouchableOpacity
-                          onPress={close}
+                          onPress={() => { if (draft !== null) commitTime(open, draft); else close(); }}
                           accessibilityRole="button"
+                          accessibilityLabel={open.field === 'start' ? 'Done, set start time' : 'Done, set end time'}
                           style={{ flex: 1, paddingVertical: 12, alignItems: 'center' }}
                         >
                           <Text style={{ color: Colors.primarySoft, fontSize: 13, fontWeight: '700' }}>Done</Text>

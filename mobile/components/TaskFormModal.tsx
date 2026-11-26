@@ -7,6 +7,7 @@ import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/dat
 import { Task, TaskGoal, DayOfWeek, DAY_LABELS as DOW_LABELS, DAY_FULL_LABELS, type WorkBlock } from '../types';
 import { useTheme, useIsDark } from '../hooks/useTheme';
 import { getSessionPlan } from '../lib/sessionPlan';
+import { commitStart, minutesOf } from '../lib/timeRange';
 import {
   addWorkBlock, buildSaveData, initialFields, workBlockError, type FormSaveData, type Priority, type TaskFormPrefill,
 } from '../lib/taskForm';
@@ -105,6 +106,8 @@ export default function TaskFormModal({
   const [endMinutes, setEndMinutes] = useState<number | null>(null);
   const [blocks, setBlocks] = useState<WorkBlock[]>([]);
   const [showTimePicker, setShowTimePicker] = useState<'start' | 'end' | null>(null);
+  // The time the open wheel shows; committed only by Done (see lib/timeRange).
+  const [timeDraft, setTimeDraft] = useState<number | null>(null);
   const [titleError, setTitleError] = useState(false);
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringDays, setRecurringDays] = useState<DayOfWeek[]>([]); // empty = every day
@@ -210,18 +213,29 @@ export default function TaskFormModal({
 
   const clearSchedule = () => { setStartMinutes(null); setEndMinutes(null); setShowTimePicker(null); };
 
-  const handleTimeChange = (_event: DateTimePickerEvent, date?: Date) => {
+  const openTimePicker = (field: 'start' | 'end') => {
+    const start = startMinutes ?? 9 * 60;
+    setTimeDraft(field === 'start' ? start : endMinutes ?? start + 60);
+    setShowTimePicker(field);
+  };
+
+  /** Done on the start sets the end from the estimate, then opens the end. */
+  const commitTime = (field: 'start' | 'end', picked: number) => {
+    if (field === 'end') { setEndMinutes(picked); setShowTimePicker(null); return; }
+    const range = commitStart(picked, { start: startMinutes, end: endMinutes }, estimatedMinutes);
+    setStartMinutes(range.start);
+    setEndMinutes(range.end);
+    setTimeDraft(range.end);
+    setShowTimePicker('end');
+  };
+
+  const handleTimeChange = (event: DateTimePickerEvent, date?: Date) => {
     const editing = showTimePicker;
-    if (Platform.OS === 'android') setShowTimePicker(null);
     if (!date || !editing) return;
-    const picked = date.getHours() * 60 + date.getMinutes();
-    if (editing === 'end') { setEndMinutes(picked); return; }
-    setStartMinutes(picked);
-    // First time only: derive an end so a single tap already yields a valid
-    // block. Uses the estimate when there is one, an hour when there is not.
-    setEndMinutes((prev) => prev === null
-      ? Math.min(1439, picked + (estimatedMinutes > 0 ? estimatedMinutes : 60))
-      : prev);
+    if (Platform.OS === 'ios') { setTimeDraft(minutesOf(date)); return; }
+    // Android's dialog reports once: OK sets, Cancel dismisses.
+    setShowTimePicker(null);
+    if (event.type === 'set') commitTime(editing, minutesOf(date));
   };
 
   // Same function the Focus screen loads into the timer, so the split promised
@@ -280,6 +294,27 @@ export default function TaskFormModal({
             <Text style={{ color, fontSize: 12, fontWeight: sel ? '700' : '600' }}>{label}</Text>
           </TouchableOpacity>
         ); })}
+      </View>
+
+      {/* estimated focus time — above the dates, because a work block's or
+          the repeat time's end is worked out from it */}
+      <Text style={monoLabel}>ESTIMATED FOCUS TIME</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+        <TouchableOpacity disabled={estimatedMinutes <= 0} onPress={() => setEstimatedMinutes(Math.max(0, estimatedMinutes - 5))} style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center', opacity: estimatedMinutes <= 0 ? 0.4 : 1 }}>
+          <Text style={{ color: Colors.primarySoft, fontSize: 20, fontWeight: '600' }}>−</Text>
+        </TouchableOpacity>
+        <Text style={{ color: Colors.textBright, fontSize: 17, fontWeight: '600', minWidth: 84, textAlign: 'center', fontFamily: MONO }}>{estimatedMinutes > 0 ? `${estimatedMinutes} min` : 'not set'}</Text>
+        <TouchableOpacity disabled={estimatedMinutes >= 480} onPress={() => setEstimatedMinutes(Math.min(480, estimatedMinutes + 5))} style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center', opacity: estimatedMinutes >= 480 ? 0.4 : 1 }}>
+          <Text style={{ color: Colors.primarySoft, fontSize: 20, fontWeight: '600' }}>+</Text>
+        </TouchableOpacity>
+        {estPlanLabel && (
+          <Text
+            style={{ color: Colors.subtext, fontSize: 12, marginLeft: 2, fontFamily: MONO }}
+            accessibilityLabel={`Splits into ${estPlan && estPlan.length > 1 ? `${estPlan.length} sessions of ${estPlan.join(', ')} minutes` : `one session of ${estPlan?.[0]} minutes`}`}
+          >
+            ≈ {estPlanLabel}
+          </Text>
+        )}
       </View>
 
       {/* due date + category */}
@@ -369,26 +404,6 @@ export default function TaskFormModal({
         <WorkBlocksEditor blocks={blocks} onChange={setBlocks} estimatedMinutes={estimatedMinutes} />
       )}
 
-      {/* estimated focus time */}
-      <Text style={monoLabel}>ESTIMATED FOCUS TIME</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-        <TouchableOpacity disabled={estimatedMinutes <= 0} onPress={() => setEstimatedMinutes(Math.max(0, estimatedMinutes - 5))} style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center', opacity: estimatedMinutes <= 0 ? 0.4 : 1 }}>
-          <Text style={{ color: Colors.primarySoft, fontSize: 20, fontWeight: '600' }}>−</Text>
-        </TouchableOpacity>
-        <Text style={{ color: Colors.textBright, fontSize: 17, fontWeight: '600', minWidth: 84, textAlign: 'center', fontFamily: MONO }}>{estimatedMinutes > 0 ? `${estimatedMinutes} min` : 'not set'}</Text>
-        <TouchableOpacity disabled={estimatedMinutes >= 480} onPress={() => setEstimatedMinutes(Math.min(480, estimatedMinutes + 5))} style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: Colors.raised, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center', opacity: estimatedMinutes >= 480 ? 0.4 : 1 }}>
-          <Text style={{ color: Colors.primarySoft, fontSize: 20, fontWeight: '600' }}>+</Text>
-        </TouchableOpacity>
-        {estPlanLabel && (
-          <Text
-            style={{ color: Colors.subtext, fontSize: 12, marginLeft: 2, fontFamily: MONO }}
-            accessibilityLabel={`Splits into ${estPlan && estPlan.length > 1 ? `${estPlan.length} sessions of ${estPlan.join(', ')} minutes` : `one session of ${estPlan?.[0]} minutes`}`}
-          >
-            ≈ {estPlanLabel}
-          </Text>
-        )}
-      </View>
-
       {/* a recurring task's time slot — each day it repeats sits here on the
           calendar timeline. A one-off task plans with work blocks instead. */}
       {isRecurring && (
@@ -398,7 +413,7 @@ export default function TaskFormModal({
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity
-                onPress={() => setShowTimePicker('start')}
+                onPress={() => openTimePicker('start')}
                 accessibilityRole="button"
                 accessibilityLabel={startMinutes === null ? 'Set start time' : `Start time, ${formatClock(startMinutes)}`}
                 style={{
@@ -417,7 +432,7 @@ export default function TaskFormModal({
 
               <TouchableOpacity
                 disabled={startMinutes === null}
-                onPress={() => setShowTimePicker('end')}
+                onPress={() => openTimePicker('end')}
                 accessibilityRole="button"
                 accessibilityLabel={endMinutes === null ? 'Set end time' : `End time, ${formatClock(endMinutes)}`}
                 style={{
@@ -447,7 +462,7 @@ export default function TaskFormModal({
             {showTimePicker && (
               <View style={{ backgroundColor: Colors.raised, borderRadius: 13, marginTop: 10, alignItems: 'center', overflow: 'hidden' }}>
                 <DateTimePicker
-                  value={minutesToDate(showTimePicker === 'start' ? startMinutes : endMinutes)}
+                  value={minutesToDate(timeDraft)}
                   mode="time"
                   display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                   onChange={handleTimeChange}
@@ -456,8 +471,9 @@ export default function TaskFormModal({
                 />
                 {Platform.OS === 'ios' && (
                   <TouchableOpacity
-                    onPress={() => setShowTimePicker(null)}
+                    onPress={() => { if (timeDraft !== null) commitTime(showTimePicker, timeDraft); else setShowTimePicker(null); }}
                     accessibilityRole="button"
+                    accessibilityLabel={showTimePicker === 'start' ? 'Done, set start time' : 'Done, set end time'}
                     style={{ paddingVertical: 10, alignSelf: 'stretch', alignItems: 'center' }}
                   >
                     <Text style={{ color: Colors.primarySoft, fontSize: 13, fontWeight: '700' }}>Done</Text>
