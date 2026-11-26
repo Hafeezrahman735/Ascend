@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from '../../stores/authStore';
 import { useTaskStore } from '../../stores/taskStore';
+import { hydrateAfterAuth } from '../../services/hydrate';
 import { useTheme } from '../../hooks/useTheme';
 import PasswordField from '../../components/PasswordField';
 import { AscendMark } from '../../components/AscendMark';
@@ -18,6 +19,17 @@ import { useTermsConsentStore } from '../../stores/termsConsentStore';
 import { AUTH_CONTENT_MAX_WIDTH } from '../../components/auth/authLayout';
 
 type Mode = 'login' | 'register';
+
+/**
+ * Loads what a cold start loads (settings, tasks, goals, profile and the
+ * rest), then refreshes tasks from the server. Sign-in used to fetch tasks
+ * alone, so a new account began onboarding with nothing else loaded.
+ */
+async function loadSignedInData(): Promise<void> {
+  const userId = useAuthStore.getState().user?.id;
+  if (userId) await hydrateAfterAuth(userId);
+  useTaskStore.getState().fetchTasks(true);
+}
 
 export default function AuthScreen() {
   const Colors = useTheme();
@@ -61,9 +73,7 @@ export default function AuthScreen() {
         return;
       }
       const success = await login(email, password);
-      if (success) {
-        useTaskStore.getState().fetchTasks(true);
-      }
+      if (success) await loadSignedInData();
     } else {
       if (!email || !username || !password) {
         setLocalError('All fields are required');
@@ -86,9 +96,7 @@ export default function AuthScreen() {
       // signup it belonged to — the one failure mode that would put an account
       // through without the document being opened.
       if (success) resetConsent();
-      if (success) {
-        useTaskStore.getState().fetchTasks(true);
-      }
+      if (success) await loadSignedInData();
     }
   }
 

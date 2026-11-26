@@ -57,6 +57,7 @@ import { stepGoalMinutes, GOAL_MIN_MINUTES, GOAL_MAX_MINUTES } from '../../lib/d
 import { workBlockToday } from '../../lib/taskBoard';
 import { formatMinutes } from '../../lib/calendarItems';
 import { taskFocusOnDay } from '../../lib/calendarViews';
+import { suggestedDayBlock } from '../../lib/onboarding';
 import { getStyles } from '../../components/formStyles';
 import GoalEditor from '../../components/goals/GoalEditor';
 import TagOverrideSheet from '../../components/timeReport/TagOverrideSheet';
@@ -974,6 +975,7 @@ export default function TasksScreen() {
   // screen fetches it (below) rather than leaving it to the card: a card that is
   // filtered out never mounts, so a card-owned fetch could never populate itself.
   const hasActivity = useGamificationStore((s) => s.activity.length > 0);
+  const hasNoSessions = useGamificationStore((s) => s.totalSessions === 0);
 
   const [sessionHistory, setSessionHistory] = useState<SessionRecord[]>([]);
   const [activeView, setActiveView] = useState<ActiveView>(null);
@@ -1492,10 +1494,21 @@ export default function TasksScreen() {
             );
           }}
           ListEmptyComponent={
-            <View style={[styles.card, { alignItems: 'center', paddingVertical: 36, marginTop: 8 }]}>
+            // Beta plan, Phase 4: the empty list says what to do and opens the
+            // form on today (tomorrow after 21:00) with an any-time block.
+            <View style={[styles.card, { alignItems: 'center', paddingVertical: 32, marginTop: 8 }]}>
               <Text style={{ color: Colors.subtext, fontSize: 13, textAlign: 'center' }}>
                 Nothing planned yet. What has to move today?
               </Text>
+              <TouchableOpacity
+                onPress={() => openTaskCreate({ block: suggestedDayBlock(new Date()) })}
+                accessibilityRole="button"
+                style={{ marginTop: 14, minHeight: 44, paddingHorizontal: 18, borderRadius: 12, backgroundColor: Colors.primary, justifyContent: 'center' }}
+              >
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>
+                  {hasNoSessions ? 'Plan your first task' : 'Plan a task'}
+                </Text>
+              </TouchableOpacity>
             </View>
           }
           ListFooterComponent={boardTab === 'all' || boardTab === 'completed' ? (

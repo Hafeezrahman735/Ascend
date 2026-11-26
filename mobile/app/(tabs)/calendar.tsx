@@ -49,7 +49,8 @@ export default function CalendarScreen() {
 
   // Plan opens first: what needs doing comes before which day it lands on.
   const [viewMode, setViewMode] = useState<CalendarViewMode>('planning');
-  // The weekly review notification opens /(tabs)/calendar?view=week. The
+  // Links can open a view: the weekly review notification uses ?view=week,
+  // the first-session prompt ?view=planning (today's plan vs actual). The
   // param is cleared once used, so later visits open where they normally do.
   const { view } = useLocalSearchParams<{ view?: string }>();
   const [anchorDate, setAnchorDate] = useState(new Date());
@@ -132,8 +133,9 @@ export default function CalendarScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (view !== 'week') return;
-      setViewMode('week');
+      const mode = VIEW_MODES.find((m) => m.key === view)?.key;
+      if (!mode) return;
+      setViewMode(mode);
       setAnchorDate(new Date());
       router.setParams({ view: undefined });
     }, [view, router]),

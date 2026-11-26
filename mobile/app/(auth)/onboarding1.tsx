@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '../../stores/authStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
 import { useTheme } from '../../hooks/useTheme';
+import { ProgressDots } from '../../components/onboarding/ProgressDots';
 
 function slugify(str: string): string {
   return str.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 20);
@@ -56,10 +57,7 @@ export default function Onboarding1Screen() {
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ flex: 1, paddingHorizontal: 28, paddingTop: 48 }}>
           {/* Progress dots */}
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 44 }}>
-            <View style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: Colors.primary }} />
-            <View style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: Colors.inactive }} />
-          </View>
+          <ProgressDots step={1} />
 
           {/* The product has no positioning anywhere else, so onboarding is
               where it gets stated: no manager, no fixed schedule, no structure

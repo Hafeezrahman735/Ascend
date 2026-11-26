@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Tabs } from 'expo-router';
+import { useAuthStore } from '../../stores/authStore';
 import { useTheme } from '../../hooks/useTheme';
 import {
   FocusTabIcon, TasksTabIcon, CalendarTabIcon, TimeTabIcon, ProfileTabIcon,
@@ -12,6 +14,13 @@ import {
 export const unstable_settings = { initialRouteName: 'index' };
 
 export default function TabLayout() {
+  // Sign-up ends by navigating here; only now, once the tabs have mounted, is
+  // the new-user flag cleared. Clearing it before navigating raced the root
+  // auth guard (see onboarding4.tsx and lib/authRoute.ts).
+  useEffect(() => {
+    if (useAuthStore.getState().isNewUser) useAuthStore.getState().setIsNewUser(false);
+  }, []);
+
   const Colors = useTheme();
   return (
     <Tabs

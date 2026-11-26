@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { Alert } from 'react-native';
 import type { Task } from '../types';
 import { useTaskStore } from '../stores/taskStore';
+import { createTaskWithRetry } from '../services/createTaskWithRetry';
 import { useGoalStore } from '../stores/goalStore';
 import { useSettings } from '../store/hooks';
 import { followDate, formDate, type FormSaveData, type TaskFormPrefill } from '../lib/taskForm';
@@ -37,7 +38,6 @@ interface OpenState {
  */
 export function useTaskForm(options?: { onChanged?: (change: TaskFormChange) => void }) {
   const tasks = useTaskStore((s) => s.tasks);
-  const createTask = useTaskStore((s) => s.createTask);
   const updateTask = useTaskStore((s) => s.updateTask);
   const deleteTask = useTaskStore((s) => s.deleteTask);
   const refreshRecurring = useTaskStore((s) => s.refreshRecurring);
@@ -50,7 +50,7 @@ export function useTaskForm(options?: { onChanged?: (change: TaskFormChange) => 
   // Read through a ref so a screen can pass an inline callback without
   // rebuilding every handler below on each render.
   const onChangedRef = useRef(options?.onChanged);
-  onChangedRef.current = options?.onChanged;
+  useEffect(() => { onChangedRef.current = options?.onChanged; });
 
   const existingTags = useMemo(() => {
     const s = new Set<string>();
@@ -67,17 +67,10 @@ export function useTaskForm(options?: { onChanged?: (change: TaskFormChange) => 
   const close = useCallback(() => setOpen(null), []);
 
   // A failed create is said out loud, with the same task one tap from a retry.
-  const createWithRetry = useCallback(async function attempt(data: FormSaveData, date: string | null): Promise<void> {
-    const { task, error } = await createTask(data);
-    if (!error) {
-      onChangedRef.current?.({ kind: 'created', taskId: task?.id ?? null, date });
-      return;
-    }
-    Alert.alert('Task not saved', error, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Try again', onPress: () => { void attempt(data, date); } },
-    ]);
-  }, [createTask]);
+  const createWithRetry = useCallback(async (data: FormSaveData, date: string | null): Promise<void> => {
+    const { task, error } = await createTaskWithRetry(data);
+    if (!error) onChangedRef.current?.({ kind: 'created', taskId: task?.id ?? null, date });
+  }, []);
 
   const save = useCallback(async (data: FormSaveData) => {
     const editing = open?.task ?? null;

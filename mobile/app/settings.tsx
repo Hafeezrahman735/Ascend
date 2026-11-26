@@ -48,6 +48,7 @@ import {
  * build number rides along so a tester can confirm which binary they are on.
  */
 const APP_VERSION = Constants.expoConfig?.version ?? 'unknown'
+const SHOW_DEBUG = process.env.EXPO_PUBLIC_SHOW_DEBUG === '1'
 const BUILD_NUMBER =
   Constants.expoConfig?.ios?.buildNumber ?? Constants.expoConfig?.android?.versionCode ?? null
 
@@ -891,6 +892,24 @@ export default function SettingsScreen() {
             value={BUILD_NUMBER ? `${APP_VERSION} (${BUILD_NUMBER})` : APP_VERSION}
           />
         </SettingsCard>
+
+        {/* Debug builds only (EXPO_PUBLIC_SHOW_DEBUG=1, set in the EAS
+            development and preview environments, never production). */}
+        {SHOW_DEBUG && (
+          <>
+            <SectionTitle title="Debug" />
+            <SettingsCard>
+              <SettingsRow
+                label="Replay onboarding"
+                subtitle="Plan a first task and open the timer, as a new account does"
+                onPress={() => {
+                  useAuthStore.getState().setIsNewUser(true);
+                  router.push('/(auth)/onboarding3');
+                }}
+              />
+            </SettingsCard>
+          </>
+        )}
 
         {/* Account Actions */}
         <SectionTitle title="Account Actions" />

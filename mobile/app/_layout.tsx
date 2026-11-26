@@ -4,15 +4,10 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { loadTokensFromStorage } from '../services/api';
+import { hydrateForUser, refreshBackgroundData } from '../services/hydrate';
 import { useAuthStore } from '../stores/authStore';
-import { useGamificationStore } from '../stores/gamificationStore';
-import { useTaskStore, initTaskStore } from '../stores/taskStore';
-import { pruneLegacyDailyAggregates } from '../store/sync';
+import { initTaskStore } from '../stores/taskStore';
 import { useTimerStore, initTimerStore, syncQueuedSessions } from '../stores/timerStore';
-import { useSocialStore } from '../stores/socialStore';
-import { useGoalStore } from '../stores/goalStore';
-import { useUserSettingsStore } from '../stores/userSettingsStore';
-import { useHeroCardStore } from '../stores/heroCardStore';
 import { useTheme, useIsDark } from '../hooks/useTheme';
 import UnlockOverlay from '../components/achievements/UnlockOverlay';
 import { setupNotifications, configureNotificationHandler } from '../services/notifications';
@@ -22,46 +17,13 @@ import { useTimerNotifications } from '../hooks/useTimerNotifications';
 import { useTimerLiveActivity } from '../hooks/useTimerLiveActivity';
 import { useAppForeground } from '../hooks/useAppState';
 import { log } from '../lib/log';
+import { authRoute } from '../lib/authRoute';
 import { CURRENT_TERMS_VERSION } from '../constants/legal';
 import { useUpdateRequired } from '../hooks/useUpdateRequired';
 import UpdateRequiredScreen from '../components/UpdateRequiredScreen';
 
 // Module-level flag prevents React Strict Mode from running bootstrap twice.
 let bootstrapRan = false;
-
-// Blocking hydration: everything the first painted screen needs. Settings come
-// first so the theme is correct before the UI appears.
-async function hydrateForUser(userId: string): Promise<void> {
-  await useUserSettingsStore.getState().load(userId);
-  await useTaskStore.getState().hydrateTasks(userId);
-  await useGoalStore.getState().hydrateGoals(userId);
-  await useTimerStore.getState().hydrate(userId);
-  // Before the first paint of the Today tab: without the baseline the hero
-  // rotation thinks it has never shown overdue work, and the urgency card leads
-  // again on every cold launch — the behaviour the cap exists to prevent.
-  await useHeroCardStore.getState().load(userId);
-}
-
-// Non-blocking refresh. Deliberately unawaited — these populate screens the
-// user has not reached yet.
-function refreshBackgroundData(): void {
-  useTaskStore.getState().refreshRecurring();
-  // Reset the overall day-streak immediately if a day was missed (mirrors
-  // the immediate recurring-streak reset), before fetchProfile reads it.
-  useGamificationStore.getState().checkAndResetDayStreak();
-  useGoalStore.getState().fetchGoals(true);
-  useGamificationStore.getState().fetchProfile();
-  useGamificationStore.getState().fetchAchievements();
-  useSocialStore.getState().fetchNotifications();
-  useSocialStore.getState().fetchStudyGroups();
-  useTimerStore.getState().fetchWeekSessions();
-
-  // One-off sweep of the retired `session:daily:*` keys. Costs one getAllKeys
-  // after the first launch that clears them, and nothing waits on it.
-  pruneLegacyDailyAggregates()
-    .then((n) => { if (n > 0) log(`[storage] pruned ${n} legacy daily-aggregate keys`); })
-    .catch(() => {});
-}
 
 export default function RootLayout() {
   const Colors = useTheme();
@@ -115,74 +77,40 @@ export default function RootLayout() {
   useEffect(() => {
     if (!isReady) return;
 
-    const inAuthGroup = segments[0] === '(auth)';
-    // segments is typed as a 1-tuple but is a plain array at runtime; index 1 is
-    // the screen within the group (e.g. '(auth)' / 'onboarding1').
-    const currentScreen = (segments as string[])[1] as string | undefined;
-    const onOnboarding = !!user && isNewUser && (currentScreen === 'onboarding1' || currentScreen === 'onboarding2');
-    // Having no user because the server was unreachable is not the same as being
-    // signed out. Redirecting in that case strands the user on a login screen
-    // that cannot work either — the retry screen below handles it instead.
-    // The password-reset screens must open even for someone already signed in.
-    // The link arrives by email and gets tapped on whatever device is to hand,
-    // which is often one that still holds a session — and without this the
-    // guard sees a user inside (auth) and bounces them to the tabs, so the
-    // emailed link simply appears broken.
-    const onPasswordReset = currentScreen === 'reset-password' || currentScreen === 'forgot-password';
-    // The terms screens must render for a SIGNED-IN user: the gate is shown to
-    // one by definition, and the terms text is pushed from it. Without this
-    // escape needsApp would see a user inside (auth) and bounce them to the tabs
-    // the instant they arrived — the same trap onPasswordReset exists to avoid.
-    const onTerms = currentScreen === 'terms-gate' || currentScreen === 'terms';
-    // Compared against the version THIS BINARY ships, not merely "has accepted
-    // something". Section 12 of the Terms promises that when they change
-    // materially we ask again on next open, and checking only for a non-null
-    // timestamp would quietly break that promise — an account that accepted the
-    // first version would never see the second.
-    //
-    // The client's constant is the right side of the comparison because the
-    // client is what renders the text: an older binary still showing v1 should
-    // keep accepting a stored v1, and only a binary that displays v2 should ask
-    // for v2.
+    // The decision is lib/authRoute.ts (unit-tested). Why each rule exists:
+    // - No user while the server is unreachable is not "signed out": the retry
+    //   screen handles it, a login screen could not work either.
+    // - The password-reset screens open even for a signed-in user: the emailed
+    //   link is often tapped on a device that still holds a session.
+    // - The terms screens render for a signed-in user: the gate is shown to one
+    //   by definition. Accepted means the version THIS binary shows (Terms
+    //   section 12 promises to ask again when they change), and it is not
+    //   checked during an outage, which would lock everyone out at once. This
+    //   is what App Store Guideline 1.2 means by "or logging in".
+    // - A new user stays on onboarding1-4. Each exit navigates into the tabs
+    //   first, and (tabs)/_layout clears isNewUser after it mounts, so this
+    //   guard never sends them to Today mid-navigation.
     const termsAccepted =
       !!user?.termsAcceptedAt && user?.termsVersion === CURRENT_TERMS_VERSION;
-    // Accounts created before the terms existed have nothing recorded, and a
-    // returning user never passes through the signup form again — they bootstrap
-    // straight through /auth/me. This branch is the only thing that catches them,
-    // and it is what App Store Guideline 1.2 means by "or logging in".
-    //
-    // Gated on sessionUnavailable for the same reason needsAuth is: when the
-    // server cannot be reached the user object is stale or absent, and "no
-    // recorded consent" is indistinguishable from "we could not ask". Gating on
-    // an outage would lock out everyone at once.
-    const needsTerms = !!user && !termsAccepted && !sessionUnavailable && !onTerms;
-    const needsAuth = !user && !inAuthGroup && !sessionUnavailable;
-    // (!onTerms || termsAccepted): someone still sitting on the gate stays put,
-    // but the moment they accept, this is what moves them into the app.
-    const needsApp =
-      !!user && inAuthGroup && !onOnboarding && !onPasswordReset && (!onTerms || termsAccepted);
+    const route = authRoute({
+      hasUser: !!user,
+      isNewUser,
+      inAuthGroup: segments[0] === '(auth)',
+      // segments is typed as a 1-tuple but is a plain array at runtime.
+      currentScreen: (segments as string[])[1],
+      sessionUnavailable,
+      termsAccepted,
+    });
 
-    if (!needsAuth && !needsTerms && !needsApp) return;
+    if (!route) return;
     if (isNavigating.current) return;
 
     isNavigating.current = true;
-
-    if (needsAuth) {
-      log('[auth guard] no user — redirecting to login');
-      router.replace('/(auth)/login');
-    } else if (needsTerms) {
-      // Ahead of the onboarding branch, but the two never both apply: a new
-      // account accepted the terms on the signup form and had them stamped by
-      // /auth/register, so it arrives here already accepted.
-      log('[auth guard] terms not accepted — redirecting to terms gate');
-      router.replace('/(auth)/terms-gate');
-    } else if (isNewUser) {
-      log('[auth guard] new user — redirecting to onboarding');
-      router.replace('/(auth)/onboarding1');
-    } else {
-      log('[auth guard] user exists in auth group — redirecting to tabs');
-      router.replace('/(tabs)');
-    }
+    log('[auth guard] redirecting to', route);
+    if (route === 'login') router.replace('/(auth)/login');
+    else if (route === 'terms') router.replace('/(auth)/terms-gate');
+    else if (route === 'onboarding') router.replace('/(auth)/onboarding1');
+    else router.replace('/(tabs)');
 
     setTimeout(() => { isNavigating.current = false; }, 500);
     // sessionUnavailable is READ above but was missing here, which is a real stale
@@ -255,12 +183,13 @@ export default function RootLayout() {
   });
 
   // Request notification permission once a user is logged in — not on the cold
-  // launch splash. iOS only shows the system prompt once, so timing matters.
+  // launch splash, and not during sign-up's onboarding, where it would land on
+  // the first screen. iOS only shows the system prompt once, so timing matters.
   useEffect(() => {
-    if (user) {
+    if (user && !isNewUser) {
       setupNotifications();
     }
-  }, [user]);
+  }, [user, isNewUser]);
 
   // Retry after the server was unreachable at launch. Runs the same hydration
   // bootstrap does, so a successful retry lands on a fully populated app rather

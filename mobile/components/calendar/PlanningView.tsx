@@ -8,6 +8,7 @@ import { addDays, getLocalDateString, parseLocalDate } from '../../utils/date';
 import { getCalendarStyles, formatMinutes, itemTimeRange, calendarItemKey, typeColor } from './shared';
 import { unscheduledTasks, weekTasksToWorkOn } from '../../lib/planningTasks';
 import { topTasks } from '../../lib/taskBoard';
+import { suggestedDay, suggestedDayBlock } from '../../lib/onboarding';
 import { getDueChip } from '../../lib/taskMetrics';
 import {
   alsoToday, findSlot, nextUp, weekBreakdown, weekPosition, weekRows, type Slot, type WeekRow,
@@ -157,6 +158,8 @@ function TodayCard({ todayKey, todayItems, nowMinutes, fallback, onOpenDay, onSt
 }) {
   const Colors = useTheme();
   const next = nextUp(todayItems, nowMinutes, fallback);
+  // After 21:00 the empty state plans tomorrow (beta plan, Phase 4).
+  const addLabel = suggestedDay(new Date()) === 'today' ? 'Task for today' : 'Task for tomorrow';
   const booked = todayItems.reduce((sum, item) => {
     const r = itemTimeRange(item);
     return r ? sum + (r.end - r.start) : sum;
@@ -183,11 +186,11 @@ function TodayCard({ todayKey, todayItems, nowMinutes, fallback, onOpenDay, onSt
           <TouchableOpacity
             onPress={onAddTask}
             accessibilityRole="button"
-            accessibilityLabel="Add a task"
+            accessibilityLabel={addLabel}
             style={{ marginTop: 12, minHeight: 44, borderRadius: 12, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
           >
             <Ionicons name="add" size={16} color="#fff" />
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Task</Text>
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{addLabel}</Text>
           </TouchableOpacity>
         </>
       ) : (
@@ -299,7 +302,8 @@ export default function PlanningView({
   itemsByDate: Map<string, CalendarItem[]>;
   /** A task just saved from this screen, to open its day and tint its row. */
   highlight: PlanHighlight | null;
-  onAdd: (kind: AddKind) => void;
+  /** A date with taskOnDate opens the task form with an any-time block that day. */
+  onAdd: (kind: AddKind, date?: string, opts?: { taskOnDate?: boolean }) => void;
   onOpenDay: (date: string) => void;
   /** An item in a day row or Also today: opens its event, note or task sheet. */
   onItemPress: (item: CalendarItem) => void;
@@ -360,7 +364,7 @@ export default function PlanningView({
             fallback={fallback}
             onOpenDay={onOpenDay}
             onStartFocus={onStartFocus}
-            onAddTask={() => onAdd('task')}
+            onAddTask={() => onAdd('task', suggestedDayBlock(new Date()).date, { taskOnDate: true })}
           />
         )}
 

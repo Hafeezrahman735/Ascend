@@ -26,6 +26,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { Space, Radius } from '../../constants/spacing';
 import { Font } from '../../constants/typography';
 import AppPressable from '../../components/AppPressable';
+import { PostSessionPrompt } from '../../components/focus/PostSessionPrompt';
 
 const { width } = Dimensions.get('window');
 
@@ -511,6 +512,7 @@ export default function TimerScreen() {
           <Text style={{ color: Colors.text, fontSize: 15, fontWeight: '500', letterSpacing: 0.5 }}>
             Stay focused, stay unstoppable
           </Text>
+          <PostSessionPrompt />
         </View>
 
         {/* MAIN TIMER RING */}

@@ -59,6 +59,31 @@ describe('POST /tasks — work blocks', () => {
     expect(stored.blocks.map(({ date, startMinutes, endMinutes }) => ({ date, startMinutes, endMinutes }))).toEqual(expected);
   });
 
+  it('accepts the blocks onboarding saves: late today up to 23:59, or tomorrow any time', async () => {
+    // mobile/lib/onboarding.ts firstTaskBlock: from the quarter hour, capped
+    // at 23:59; tomorrow is untimed. Both must pass normalizeBlocks.
+    const user = await createUser();
+    const late = await createTask(user, {
+      estimatedMinutes: 90,
+      blocks: [{ date: today(), startMinutes: 22 * 60 + 45, endMinutes: 1439 }],
+    });
+    const tomorrow = await createTask(user, {
+      estimatedMinutes: 25,
+      blocks: [{ date: dayOffset(1), startMinutes: null, endMinutes: null }],
+    });
+
+    expect(late.blocks.map(({ startMinutes, endMinutes }) => [startMinutes, endMinutes])).toEqual([[1365, 1439]]);
+    expect(tomorrow.blocks.map(({ date, startMinutes }) => [date, startMinutes])).toEqual([[dayOffset(1), null]]);
+  });
+
+  it('refuses a block that runs past midnight', async () => {
+    const user = await createUser();
+    const res = await authed(user).post('/tasks').send({
+      title: 'Too late', blocks: [{ date: today(), startMinutes: 1400, endMinutes: 1440 }],
+    });
+    expect(res.status).toBe(400);
+  });
+
   it('needs no due date, and a plain task has no blocks', async () => {
     const user = await createUser();
     const planned = await createTask(user, { blocks: [{ date: today() }] });
