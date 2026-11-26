@@ -16,6 +16,7 @@ import {
   TERMS_OF_SERVICE_URL,
 } from '../constants/legal';
 import { openExternal } from '../lib/openExternal';
+import { feedbackMailto } from '../lib/feedback';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../services/api';
 import { clearSessionOutbox } from '../services/sessionOutbox';
@@ -863,11 +864,24 @@ export default function SettingsScreen() {
             onPress={() => openExternal(PRIVACY_POLICY_URL)}
           />
           <Divider />
+          {/* Send feedback opens Mail prefilled with the version and phone.
+              The address is selectable below for when no mail app opens. */}
           <SettingsRow
-            label="Support"
-            value={SUPPORT_EMAIL}
-            onPress={() => openExternal(`mailto:${SUPPORT_EMAIL}`)}
+            label="Send feedback"
+            subtitle="Bugs, confusion, ideas. Everything helps."
+            onPress={() => openExternal(feedbackMailto(SUPPORT_EMAIL, {
+              appVersion: APP_VERSION,
+              platform: Platform.OS,
+              osVersion: Platform.Version,
+            }))}
           />
+          <Text
+            selectable
+            accessibilityLabel={`Support email, ${SUPPORT_EMAIL}`}
+            style={{ color: Colors.subtext, fontSize: 12, paddingHorizontal: 16, paddingBottom: 12 }}
+          >
+            {SUPPORT_EMAIL}
+          </Text>
         </SettingsCard>
 
         <SectionTitle title="App" />
