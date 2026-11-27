@@ -415,8 +415,8 @@ export default function TimerScreen() {
   // helper, so the two screens cannot quote different numbers for the same day.
   //
   // Colour carries the state: amber while there is work left, `accent` once the
-  // target is met — matching how the Tasks strip already tints "to goal" vs
-  // "Goal reached". With no target configured there is nothing to be short of,
+  // target is met — matching how the Tasks strip already tints "to target" vs
+  // "Target reached". With no target configured there is nothing to be short of,
   // so it reads as a muted dash rather than a zero, which would look achieved.
   const targetLeft = useMemo(
     () => targetProgress(globalTotalTime, settings.dailyFocusMinutes * 60),

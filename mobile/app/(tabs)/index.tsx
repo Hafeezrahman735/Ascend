@@ -367,8 +367,8 @@ function TodayPill({ value, label }: { value: string; label: string }) {
 
 // ─── DailyTargetModal ─────────────────────────────────────────────────────────
 // Its own component because two screens open it: Today's pill strip and
-// the Goal Progress drill-down. It used to be written inline on Today
-// return only, so tapping "Today's target" inside Goal Progress flipped the flag
+// the Goals drill-down. It used to be written inline on Today
+// return only, so tapping "Today's target" inside Goals flipped the flag
 // with nothing mounted to render it. The sheet then appeared on the way back to
 // Today's main view, which reads as a dead tap followed by a stray modal.
 function DailyTargetModal({ visible, draft, onDraftChange, onCancel, onSave }: {
@@ -381,14 +381,14 @@ function DailyTargetModal({ visible, draft, onDraftChange, onCancel, onSave }: {
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <TouchableOpacity activeOpacity={1} onPress={onCancel} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.6)' }]} />
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: Colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40 }}>
-        <Text style={{ color: Colors.textBright, fontSize: 18, fontWeight: '700', marginBottom: 4 }}>Daily Focus Goal</Text>
+        <Text style={{ color: Colors.textBright, fontSize: 18, fontWeight: '700', marginBottom: 4 }}>Daily target</Text>
         <Text style={{ color: Colors.subtext, fontSize: 13, marginBottom: 24 }}>How much focus time do you want to put in each day?</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 32 }}>
           <TouchableOpacity
             onPress={() => onDraftChange(stepGoalMinutes(draft, -1))}
             disabled={draft <= GOAL_MIN_MINUTES}
             accessibilityRole="button"
-            accessibilityLabel="Decrease daily focus goal"
+            accessibilityLabel="Decrease daily target"
             style={[styles.stepper, { width: 48, height: 48, borderRadius: 14, opacity: draft <= GOAL_MIN_MINUTES ? 0.3 : 1 }]}
           >
             <Text style={{ color: Colors.primarySoft, fontSize: 24, fontWeight: '600' }}>−</Text>
@@ -403,7 +403,7 @@ function DailyTargetModal({ visible, draft, onDraftChange, onCancel, onSave }: {
             onPress={() => onDraftChange(stepGoalMinutes(draft, 1))}
             disabled={draft >= GOAL_MAX_MINUTES}
             accessibilityRole="button"
-            accessibilityLabel="Increase daily focus goal"
+            accessibilityLabel="Increase daily target"
             style={[styles.stepper, { width: 48, height: 48, borderRadius: 14, opacity: draft >= GOAL_MAX_MINUTES ? 0.3 : 1 }]}
           >
             <Text style={{ color: Colors.primarySoft, fontSize: 24, fontWeight: '600' }}>+</Text>
@@ -446,7 +446,7 @@ function PillStrip({ completedToday, yesterdayCompleted, totalActive, weeklyRate
   const noTarget = dailyGoalSeconds <= 0;
   const remaining = dailyGoalSeconds - focusSecondsToday;
   const focusValue = focusSecondsToday > 0 ? formatDuration(focusSecondsToday) : '—';
-  const focusSubLabel = noTarget ? 'Set a goal →' : focusSecondsToday === 0 ? 'Start your first session' : remaining > 0 ? `${formatDuration(remaining)} to goal` : 'Goal reached ✓';
+  const focusSubLabel = noTarget ? 'Set a target →' : focusSecondsToday === 0 ? 'Start your first session' : remaining > 0 ? `${formatDuration(remaining)} to target` : 'Target reached ✓';
   const focusSubColor = noTarget || focusSecondsToday === 0 ? Colors.subtext : remaining > 0 ? AMBER : Colors.accent;
 
   const pillStyle = { flex: 1, backgroundColor: Colors.surface, borderRadius: 14, padding: 12, borderWidth: 0.5, borderColor: Colors.border };
@@ -467,14 +467,14 @@ function PillStrip({ completedToday, yesterdayCompleted, totalActive, weeklyRate
           but the goal clamps to a minimum, so noTarget could never be true — the
           picker was unreachable and the goal could not be changed at all.
           `noTarget` itself is kept as a guard: the goal is read off disk, where
-          no clamp applies, and "Goal reached ✓" on a zero goal is the one
+          no clamp applies, and "Target reached ✓" on a zero target is the one
           reading that would be actively wrong. */}
       <TouchableOpacity
         onPress={onSetGoal}
         activeOpacity={0.7}
         style={pillStyle}
         accessibilityRole="button"
-        accessibilityLabel="Change daily focus goal"
+        accessibilityLabel="Change daily target"
       >
         <Text style={{ color: Colors.textBright, fontSize: 20, fontWeight: '800', marginBottom: 1 }}>{focusValue}</Text>
         <Text style={{ color: Colors.subtext, fontSize: 9, fontWeight: '600', letterSpacing: 0.5, marginBottom: 3 }}>FOCUS TODAY</Text>
@@ -689,7 +689,7 @@ function GoalProgressCard({ goals, onGoalPress }: { goals: TaskGoal[]; onGoalPre
 
   return (
     <TouchableOpacity activeOpacity={0.85} onPress={() => onGoalPress(goal.id)} accessibilityRole="button" accessibilityLabel={`View goal ${goal.title}`} style={[styles.card, { borderLeftWidth: 3, borderLeftColor: Colors.primary }]}>
-      <HeroLabel text="🎯 Goal progress" />
+      <HeroLabel text="🎯 Goals" />
       <Text style={{ color: Colors.textBright, fontSize: 16, fontWeight: '700', marginBottom: 12 }} numberOfLines={2}>{goal.title}</Text>
       <View style={{ height: 7, backgroundColor: Colors.inactive, borderRadius: 4, overflow: 'hidden', marginBottom: 10 }}>
         <View style={{ width: `${Math.min(100, pct)}%`, height: '100%', borderRadius: 4, backgroundColor: pct >= 100 ? Colors.accent : Colors.primary }} />
@@ -1356,7 +1356,7 @@ export default function TasksScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: Colors.bg }} edges={['top']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14 }}>
           <TouchableOpacity onPress={goBack} style={{ marginRight: 12 }}><Ionicons name="chevron-back" size={24} color={Colors.text} /></TouchableOpacity>
-          <Text style={{ flex: 1, color: Colors.textBright, fontSize: 18, fontWeight: '700' }}>Goal Progress</Text>
+          <Text style={{ flex: 1, color: Colors.textBright, fontSize: 18, fontWeight: '700' }}>Goals</Text>
           <TouchableOpacity onPress={() => { setFormGoal(null); setShowGoalForm(true); }} style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="add" size={20} color="#fff" />
           </TouchableOpacity>
@@ -1372,7 +1372,7 @@ export default function TasksScreen() {
                 activeOpacity={0.7}
                 onPress={() => { setDraftTarget(dailyFocusMinutes); setShowTargetPicker(true); }}
                 accessibilityRole="button"
-                accessibilityLabel={`Daily focus goal ${formatSeconds(dailyGoalSeconds)}. Change it`}
+                accessibilityLabel={`Daily target ${formatSeconds(dailyGoalSeconds)}. Change it`}
               >
                 {/* Shows the goal itself, not what is left of it — "Focus today"
                     sits right beside it and already carries the progress.

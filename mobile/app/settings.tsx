@@ -105,7 +105,7 @@ function DailyFocusGoalRow() {
 
   return (
     <SettingsRow
-      label="Daily focus goal"
+      label="Daily target"
       subtitle="Time you're aiming to focus each day"
       rightComponent={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -114,7 +114,7 @@ function DailyFocusGoalRow() {
             disabled={atMin}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Decrease daily focus goal"
+            accessibilityLabel="Decrease daily target"
             style={{ opacity: atMin ? 0.3 : 1 }}
           >
             <Ionicons name="remove-circle-outline" size={24} color={Colors.primarySoft} />
@@ -127,7 +127,7 @@ function DailyFocusGoalRow() {
             disabled={atMax}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Increase daily focus goal"
+            accessibilityLabel="Increase daily target"
             style={{ opacity: atMax ? 0.3 : 1 }}
           >
             <Ionicons name="add-circle-outline" size={24} color={Colors.primarySoft} />
