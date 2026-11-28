@@ -21,6 +21,8 @@ import { useAuthStore } from '../stores/authStore';
 import { api } from '../services/api';
 import { clearSessionOutbox } from '../services/sessionOutbox';
 import { setDailyTarget } from '../services/dailyTargetSync';
+import * as Updates from 'expo-updates';
+import { versionLabel } from '../lib/versionLabel';
 import { useGamificationStore } from '../stores/gamificationStore';
 import { useUserProfileStore } from '../stores/userProfileStore';
 import { useUserSettingsStore, type SettingsData } from '../stores/userSettingsStore';
@@ -889,7 +891,12 @@ export default function SettingsScreen() {
         <SettingsCard>
           <SettingsRow
             label="Version"
-            value={BUILD_NUMBER ? `${APP_VERSION} (${BUILD_NUMBER})` : APP_VERSION}
+            value={versionLabel({
+              version: APP_VERSION,
+              buildNumber: BUILD_NUMBER,
+              // A quick fix sent with eas update; off in Expo Go and dev builds.
+              update: Updates.isEnabled && !Updates.isEmbeddedLaunch ? { createdAt: Updates.createdAt } : null,
+            })}
           />
         </SettingsCard>
 

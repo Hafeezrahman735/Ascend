@@ -16,7 +16,10 @@
     "dev:clear": "expo start --dev-client -c",
     "build:dev:ios": "eas build --platform ios --profile development",
     "build:dev:android": "eas build --platform android --profile development",
-    "prebuild": "expo prebuild --clean"
+    "prebuild": "expo prebuild --clean",
+    "eas-build-pre-install": "node scripts/check-build-env.js",
+    "update:preview": "eas update --channel preview --environment preview --message",
+    "update:production": "eas update --channel production --environment production --message"
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",

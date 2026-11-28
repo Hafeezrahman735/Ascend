@@ -117,6 +117,50 @@ npm run teardown:demo-account                       # remove test_user_1 and eve
 - Run it after about 05:00 local time, because today's sessions have to fit
   before "now".
 
+### Beta report
+
+A read-only summary of how beta testers are doing, one row per tester: whether
+they have focused yet, whether they came back on a later day, sessions and
+minutes, and how many sessions landed on a planned work block. Demo and seed
+accounts are left out. It prints usernames and ids, never emails.
+
+```bash
+cd backend
+npx tsx prisma/betaReport.ts --env staging --since 2026-12-01          # table
+npx tsx prisma/betaReport.ts --env staging --since 2026-12-01 --json   # for a spreadsheet
+```
+
+`--env` must name the database `DATABASE_URL` points at. Staging and production
+are checked against `BETA_REPORT_STAGING_HOST` / `BETA_REPORT_PRODUCTION_HOST`
+in your local `backend/.env`, and the run refuses if they are unset or differ.
+
+### Quick fixes without a new build (EAS Update)
+
+Changes to screens, wording and logic can reach installed apps without a new
+TestFlight or App Store build. Anything native (a new package with native code,
+a permission, an app.json plugin) still needs a build.
+
+```bash
+cd mobile
+npm run update:preview -- "Fix the target pill wording"      # preview builds only
+npm run update:production -- "Fix the target pill wording"   # TestFlight + App Store
+```
+
+- An update only reaches builds of the **same app version**
+  (`runtimeVersion` follows `version` in app.json), so it can never load on a
+  build whose native code does not match.
+- Phones download it on the next launch and use it on the launch after that.
+- Settings → Version reads "2.1.0 (10) · update of 28 Nov" when a phone is
+  running an update, and plain "2.1.0 (10)" on the code the build shipped with.
+- Test the change on staging first, and publish to production only once it
+  passes. Every update needs a message saying what it fixes.
+- To undo one: `npx eas-cli update:rollback` (from `mobile/`) and choose the
+  previous update or the build's own code, or publish the fix forward.
+
+`EXPO_PUBLIC_SHOW_DEBUG=1` shows a Debug section in Settings. It belongs in the
+EAS development and preview environments only; a production build with it set
+is stopped by `scripts/check-build-env.js` (the `eas-build-pre-install` hook).
+
 ## Project layout
 
 ```
@@ -136,7 +180,8 @@ mobile/
 
 ## Status
 
-Live on the App Store (v1.0.2); mobile client at 2.0.0 in development.
+Live on the App Store (v2.0.0). 2.1.0 is being prepared for a TestFlight beta.
+
 ## License
 
 MIT — see `LICENSE`.
