@@ -1,55 +1,79 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../hooks/useTheme';
 import { useSettings } from '../../store/hooks';
 import { ProgressDots } from '../../components/onboarding/ProgressDots';
+import { StartTimeRow } from '../../components/onboarding/StartTimeRow';
 import { createTaskWithRetry } from '../../services/createTaskWithRetry';
 import {
-  blockPreview, estimateChoices, firstTaskBlock, suggestedDay, todayAvailable, type PlanDay,
+  CUSTOM_MAX_MINUTES, CUSTOM_MIN_MINUTES, earliestStart, estimateChoices, firstTaskBlock,
+  parseCustomMinutes, suggestedDay, todayAvailable, type PlanDay,
 } from '../../lib/onboarding';
 
 const TITLE_MAX = 100;
+
+/** How often the clock is re-read, so the earliest start never falls behind. */
+const CLOCK_TICK_MS = 30_000;
 
 /**
  * Sign-up step 3 of 4: "Plan your first task".
  *
  * Saves one task with one work block, so the first focus session has a plan
  * to land on and the calendar can show plan vs actual straight away. The
- * block rules (current quarter hour today, any time tomorrow, the 21:00
- * switch) are lib/onboarding.ts. Skip goes to step 4, which then offers a
- * session with no task.
+ * length is a chip or a typed custom number, and the start can be picked.
+ * The block rules (today at least five minutes from now, any time tomorrow
+ * unless picked, the 21:00 switch) are lib/onboarding.ts. Skip goes to step 4,
+ * which then offers a session with no task.
  */
 export default function Onboarding3Screen() {
   const Colors = useTheme();
   const router = useRouter();
   const sessionMinutes = Math.round(useSettings().workDuration / 60);
 
-  // Fixed when the screen opens, so the preview does not shift while typing.
-  const [now] = useState(() => new Date());
+  // Re-read every 30s: the plan for today has to stay at least 5 minutes ahead.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    return () => clearInterval(id);
+  }, []);
+
   const [title, setTitle] = useState('');
-  const [estimate, setEstimate] = useState(sessionMinutes);
+  const [chipEstimate, setChipEstimate] = useState(sessionMinutes);
+  const [customText, setCustomText] = useState<string | null>(null); // null: a chip is chosen
   const [day, setDay] = useState<PlanDay>(() => suggestedDay(now));
+  const [pickedStart, setPickedStart] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   const chips = useMemo(() => estimateChoices(sessionMinutes), [sessionMinutes]);
-  const block = firstTaskBlock(day, estimate, now);
-  const preview = blockPreview(block, now);
   const canToday = todayAvailable(now);
-  const canSave = title.trim().length > 0 && !saving;
+  // Today can run out while the screen is open (23:00); the plan then moves on.
+  const planDay: PlanDay = day === 'today' && !canToday ? 'tomorrow' : day;
+  const isCustom = customText !== null;
+  const estimate = isCustom ? parseCustomMinutes(customText) : chipEstimate;
+  const customInvalid = isCustom && customText !== '' && estimate === null;
+  const block = firstTaskBlock(planDay, estimate ?? chipEstimate, now, pickedStart);
+  const canSave = title.trim().length > 0 && estimate !== null && !saving;
+
+  function chooseDay(next: PlanDay) {
+    if (next === planDay) return;
+    setDay(next);
+    setPickedStart(null); // a time picked for one day means nothing on the other
+  }
 
   async function handleContinue() {
-    if (!canSave) return;
+    if (!canSave || estimate === null) return;
     setSaving(true);
+    // Built from the clock at the tap, so a slow typist is still planned ahead.
     const { task, error } = await createTaskWithRetry({
       title: title.trim(),
       estimatedMinutes: estimate,
-      blocks: [block],
+      blocks: [firstTaskBlock(planDay, estimate, new Date(), pickedStart)],
     });
     setSaving(false);
     if (error || !task) return; // cancelled after a failure: stay, Skip is available again
-    router.replace({ pathname: '/(auth)/onboarding4', params: { taskId: task.id, day } });
+    router.replace({ pathname: '/(auth)/onboarding4', params: { taskId: task.id, day: planDay } });
   }
 
   function handleSkip() {
@@ -98,19 +122,56 @@ export default function Onboarding3Screen() {
 
           <Text style={{ color: Colors.subtext, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 10 }}>HOW LONG</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
-            {chips.map((m) => (
-              <TouchableOpacity
-                key={m}
-                onPress={() => setEstimate(m)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: estimate === m }}
-                accessibilityLabel={`${m} minutes`}
-                style={chip(estimate === m)}
-              >
-                <Text style={chipText(estimate === m)}>{m} min</Text>
-              </TouchableOpacity>
-            ))}
+            {chips.map((m) => {
+              const selected = !isCustom && chipEstimate === m;
+              return (
+                <TouchableOpacity
+                  key={m}
+                  onPress={() => { setChipEstimate(m); setCustomText(null); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${m} minutes`}
+                  style={chip(selected)}
+                >
+                  <Text style={chipText(selected)}>{m} min</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              onPress={() => setCustomText((t) => t ?? '')}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isCustom }}
+              accessibilityLabel="Custom length"
+              style={chip(isCustom)}
+            >
+              <Text style={chipText(isCustom)}>Custom</Text>
+            </TouchableOpacity>
           </View>
+          {isCustom && (
+            <View style={{ marginTop: -12, marginBottom: 24 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <TextInput
+                  value={customText}
+                  onChangeText={(t) => setCustomText(t.replace(/[^0-9]/g, '').slice(0, 3))}
+                  placeholder="45"
+                  placeholderTextColor={Colors.subtext}
+                  keyboardType="number-pad"
+                  returnKeyType="done"
+                  autoFocus
+                  accessibilityLabel="Custom length in minutes"
+                  style={{
+                    width: 96, backgroundColor: Colors.surface, borderRadius: 12, borderWidth: 1.5,
+                    borderColor: customInvalid ? Colors.error : Colors.primary,
+                    paddingHorizontal: 14, paddingVertical: 12, color: Colors.textBright, fontSize: 16, fontWeight: '600',
+                  }}
+                />
+                <Text style={{ color: Colors.text, fontSize: 15 }}>minutes</Text>
+              </View>
+              <Text style={{ color: customInvalid ? Colors.error : Colors.subtext, fontSize: 12, marginTop: 6 }}>
+                From {CUSTOM_MIN_MINUTES} to {CUSTOM_MAX_MINUTES} minutes.
+              </Text>
+            </View>
+          )}
 
           <Text style={{ color: Colors.subtext, fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 10 }}>WHEN</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
@@ -119,21 +180,23 @@ export default function Onboarding3Screen() {
               return (
                 <TouchableOpacity
                   key={d}
-                  onPress={() => setDay(d)}
+                  onPress={() => chooseDay(d)}
                   disabled={disabled}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: day === d, disabled }}
+                  accessibilityState={{ selected: planDay === d, disabled }}
                   accessibilityLabel={d === 'today' ? 'Today' : 'Tomorrow'}
-                  style={[chip(day === d), { flex: 1, opacity: disabled ? 0.4 : 1 }]}
+                  style={[chip(planDay === d), { flex: 1, opacity: disabled ? 0.4 : 1 }]}
                 >
-                  <Text style={chipText(day === d)}>{d === 'today' ? 'Today' : 'Tomorrow'}</Text>
+                  <Text style={chipText(planDay === d)}>{d === 'today' ? 'Today' : 'Tomorrow'}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-          <Text accessibilityLabel={`Planned for ${preview}`} style={{ color: Colors.subtext, fontSize: 13, marginBottom: 24 }}>
-            {preview}
-          </Text>
+          <StartTimeRow
+            block={block}
+            earliest={planDay === 'today' ? earliestStart(now) : null}
+            onPick={setPickedStart}
+          />
 
           <View style={{ flex: 1 }} />
 

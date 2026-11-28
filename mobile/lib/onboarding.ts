@@ -19,7 +19,16 @@ export const EVENING_HOUR = 21;
 /** From this hour, a block today is no longer offered. */
 export const LAST_TODAY_HOUR = 23;
 
-const QUARTER = 15;
+/** A block planned for today starts at least this far from now. */
+export const MIN_LEAD_MINUTES = 5;
+
+/** Start times are offered on this step. */
+const START_STEP = 5;
+
+/** A custom length, in minutes: the same ceiling as the task form. */
+export const CUSTOM_MIN_MINUTES = 5;
+export const CUSTOM_MAX_MINUTES = 480;
+
 const LAST_MINUTE = 1439;
 
 export type PlanDay = 'today' | 'tomorrow';
@@ -45,29 +54,48 @@ function tomorrowKey(now: Date): string {
 }
 
 /**
- * The work block saved with the first task.
- *
- * Today: from the current quarter hour, rounded down, so the session the user
- * starts next overlaps the plan, for the estimate (capped at 23:59). Tomorrow:
- * that day, any time, since no time has been chosen.
+ * The earliest start for a block today: five minutes from now, rounded up to
+ * the next five-minute mark (15:28 → 15:35), so the plan never starts in the
+ * past and the user has a moment before it begins.
  */
-export function firstTaskBlock(day: PlanDay, estimateMinutes: number, now: Date): WorkBlock {
-  if (day === 'tomorrow') return { date: tomorrowKey(now), startMinutes: null, endMinutes: null };
-  const minutes = now.getHours() * 60 + now.getMinutes();
-  const start = Math.floor(minutes / QUARTER) * QUARTER;
-  return {
-    date: getLocalDateString(now),
-    startMinutes: start,
-    endMinutes: Math.min(LAST_MINUTE, start + estimateMinutes),
-  };
+export function earliestStart(now: Date): number {
+  const minutes = now.getHours() * 60 + now.getMinutes() + MIN_LEAD_MINUTES;
+  return Math.min(LAST_MINUTE, Math.ceil(minutes / START_STEP) * START_STEP);
 }
 
-function clock(minutes: number): string {
+/**
+ * The work block saved with the first task.
+ *
+ * Today: the start the user picked, or the earliest start, and never earlier
+ * than that, for the estimate (capped at 23:59). Tomorrow: the picked start,
+ * or that day, any time, when none was picked.
+ */
+export function firstTaskBlock(
+  day: PlanDay,
+  estimateMinutes: number,
+  now: Date,
+  pickedStart: number | null = null,
+): WorkBlock {
+  const date = day === 'tomorrow' ? tomorrowKey(now) : getLocalDateString(now);
+  const start = day === 'tomorrow' ? pickedStart : Math.max(pickedStart ?? 0, earliestStart(now));
+  if (start === null) return { date, startMinutes: null, endMinutes: null };
+  return { date, startMinutes: start, endMinutes: Math.min(LAST_MINUTE, start + estimateMinutes) };
+}
+
+/** A typed custom length, or null when it is not a whole number from 5 to 480. */
+export function parseCustomMinutes(text: string): number | null {
+  if (!/^\d+$/.test(text.trim())) return null;
+  const minutes = Number(text.trim());
+  return minutes >= CUSTOM_MIN_MINUTES && minutes <= CUSTOM_MAX_MINUTES ? minutes : null;
+}
+
+/** "3:35 PM", in the phone's own clock format. */
+export function clock(minutes: number): string {
   return new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60)
     .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-/** The preview under the day choice: "Today 2:00 PM–2:25 PM", "Tomorrow, any time". */
+/** The preview under the day choice: "Today 3:35 PM–4:00 PM", "Tomorrow, any time". */
 export function blockPreview(block: WorkBlock, now: Date): string {
   const day = block.date === getLocalDateString(now) ? 'Today' : 'Tomorrow';
   if (block.startMinutes === null || block.endMinutes === null) return `${day}, any time`;
