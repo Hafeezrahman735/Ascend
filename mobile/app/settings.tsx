@@ -20,6 +20,7 @@ import { feedbackMailto } from '../lib/feedback';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../services/api';
 import { clearSessionOutbox } from '../services/sessionOutbox';
+import { setDailyTarget } from '../services/dailyTargetSync';
 import { useGamificationStore } from '../stores/gamificationStore';
 import { useUserProfileStore } from '../stores/userProfileStore';
 import { useUserSettingsStore, type SettingsData } from '../stores/userSettingsStore';
@@ -91,14 +92,13 @@ function Divider() {
  * Set in time, counted in time. It used to be set in sessions and converted,
  * which broke as soon as sessions stopped all being the same length.
  *
- * NOTE: this value lives in timerStore and is persisted to AsyncStorage only, so
- * unlike every other preference here it does NOT sync across devices and resets
- * on reinstall. Moving it to the server is a follow-up.
+ * Shown from timerStore, and kept with the account (services/dailyTargetSync.ts),
+ * so it survives a reinstall and each account on a phone has its own.
  */
 function DailyFocusGoalRow() {
   const Colors = useTheme();
   const target = useTimerStore((s) => s.settings.dailyFocusMinutes);
-  const setTarget = useTimerStore((s) => s.setDailyFocusMinutes);
+  const setTarget = (minutes: number) => { void setDailyTarget(useAuthStore.getState().user?.id, minutes); };
 
   const atMin = target <= GOAL_MIN_MINUTES;
   const atMax = target >= GOAL_MAX_MINUTES;

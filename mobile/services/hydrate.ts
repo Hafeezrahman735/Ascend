@@ -15,6 +15,7 @@ import { useGoalStore } from '../stores/goalStore';
 import { useUserSettingsStore } from '../stores/userSettingsStore';
 import { useHeroCardStore } from '../stores/heroCardStore';
 import { log } from '../lib/log';
+import { syncDailyTarget } from './dailyTargetSync';
 
 // Blocking hydration: everything the first painted screen needs. Settings come
 // first so the theme is correct before the UI appears.
@@ -23,6 +24,9 @@ export async function hydrateForUser(userId: string): Promise<void> {
   await useTaskStore.getState().hydrateTasks(userId);
   await useGoalStore.getState().hydrateGoals(userId);
   await useTimerStore.getState().hydrate(userId);
+  // After the timer settings are read from disk, so that read cannot overwrite
+  // the account's value. Not awaited: it needs /auth/me and the first paint does not.
+  void syncDailyTarget(userId);
   // Before the first paint of the Today tab: without the baseline the hero
   // rotation thinks it has never shown overdue work, and the urgency card leads
   // again on every cold launch — the behaviour the cap exists to prevent.

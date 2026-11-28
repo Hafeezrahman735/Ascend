@@ -29,6 +29,10 @@ model User {
   publicProfile        Boolean                      @default(true) @map("public_profile")
   showOnLeaderboard    Boolean                      @default(true) @map("show_on_leaderboard")
   shareFocusStats      Boolean                      @default(true) @map("share_focus_stats")
+  /// The daily focus target in minutes (15-480), kept with the account so it
+  /// survives a reinstall and each account on a phone has its own. Null until
+  /// the app first sends one; the app then shows its default (200).
+  dailyFocusMinutes    Int?                         @map("daily_focus_minutes")
   currentStreak        Int                          @default(0) @map("current_streak")
   lastActiveDate       DateTime?                    @map("last_active_date")
   longestStreak        Int                          @default(0) @map("longest_streak")

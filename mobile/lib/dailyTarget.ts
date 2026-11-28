@@ -125,3 +125,43 @@ export function targetProgress(
   const remaining = targetSeconds - focusSecondsToday;
   return remaining > 0 ? { kind: 'remaining', seconds: remaining } : { kind: 'reached' };
 }
+
+// ── Kept with the account (beta plan, Phase 3b) ────────────────────────
+
+/** What the timer settings start with, and what the phone resets to on sign-out. */
+export const DEFAULT_DAILY_TARGET_MINUTES = 200;
+
+/**
+ * What to do with the daily target once both the phone's value and the
+ * server's are known. `apply` sets the phone's value; `push` sends one.
+ *
+ * - An edit not yet sent wins: it is the newest choice the user made.
+ * - Otherwise the server's value wins.
+ * - The server has none: a phone value the user changed from the default is
+ *   sent up once (the move from phone-only storage). `migrated` records that a
+ *   send succeeded, so a later default is never pushed over it.
+ * - Nothing on either side: nothing to do.
+ */
+export function resolveDailyTarget(input: {
+  server: number | null;
+  local: number;
+  pending: number | null;
+  migrated: boolean;
+}): { apply: number | null; push: number | null } {
+  const { server, local, pending, migrated } = input;
+  if (pending !== null) return { apply: pending === local ? null : pending, push: pending };
+  if (server !== null) return { apply: server === local ? null : server, push: null };
+  if (!migrated && local !== DEFAULT_DAILY_TARGET_MINUTES) return { apply: null, push: local };
+  return { apply: null, push: null };
+}
+
+/**
+ * The edit to keep for later when signing out: the phone's value, if it never
+ * reached the server and the user had changed it. It is sent at that
+ * account's next sign-in, after the phone resets to the default.
+ */
+export function targetToKeepOnSignOut(input: { local: number; pending: number | null; migrated: boolean }): number | null {
+  if (input.pending !== null) return input.pending;
+  if (!input.migrated && input.local !== DEFAULT_DAILY_TARGET_MINUTES) return input.local;
+  return null;
+}

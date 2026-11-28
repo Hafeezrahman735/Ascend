@@ -41,6 +41,7 @@ import { useGamificationStore } from '../../stores/gamificationStore';
 import { getSessionHistory, mergeWithServerSessions, type SessionRecord } from '../../store/sync';
 import { api } from '../../services/api';
 import { getQueuedSessionIds } from '../../services/sessionOutbox';
+import { setDailyTarget } from '../../services/dailyTargetSync';
 import { priorityColor, priorityLabel } from '../../utils/priority';
 import {
   daysUntilLocalDate, formatDeadlineLabel, getLocalDateString,
@@ -1002,7 +1003,7 @@ export default function TasksScreen() {
   const [overrideTag, setOverrideTag] = useState<string | null>(null);
   const [showTargetPicker, setShowTargetPicker] = useState(false);
   const [draftTarget, setDraftTarget] = useState(dailyFocusMinutes);
-  const setDailyFocusMinutes = useTimerStore((s) => s.setDailyFocusMinutes);
+  const setDailyFocusMinutes = (minutes: number) => { void setDailyTarget(useAuthStore.getState().user?.id, minutes); };
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 

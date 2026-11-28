@@ -16,6 +16,7 @@ import { useTaskReminders } from '../hooks/useTaskReminders';
 import { useTimerNotifications } from '../hooks/useTimerNotifications';
 import { useTimerLiveActivity } from '../hooks/useTimerLiveActivity';
 import { useAppForeground } from '../hooks/useAppState';
+import { retryDailyTarget } from '../services/dailyTargetSync';
 import { log } from '../lib/log';
 import { authRoute } from '../lib/authRoute';
 import { CURRENT_TERMS_VERSION } from '../constants/legal';
@@ -179,7 +180,10 @@ export default function RootLayout() {
     if (userId) syncQueuedSessions();
   }, [userId]);
   useAppForeground(() => {
-    if (useAuthStore.getState().user) syncQueuedSessions();
+    const signedIn = useAuthStore.getState().user;
+    if (!signedIn) return;
+    syncQueuedSessions();
+    void retryDailyTarget(signedIn.id);
   });
 
   // Request notification permission once a user is logged in — not on the cold

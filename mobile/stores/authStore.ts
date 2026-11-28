@@ -5,6 +5,7 @@ import { fetchMe, invalidateMe } from '../services/me';
 import { reconnectTimerSocket, disconnectTimerSocket } from '../services/socket';
 import { clearSessionHistory } from '../store/sync';
 import { stopSessionOutboxRetries } from '../services/sessionOutbox';
+import { handOffDailyTarget } from '../services/dailyTargetSync';
 import { useGamificationStore } from './gamificationStore';
 import { useTimerStore } from './timerStore';
 import { log } from '../lib/log';
@@ -167,6 +168,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await clearSessionHistory();
       if (userId) {
         await useTimerStore.getState().clearUserData(userId);
+        // Keeps an unsent target for this account, then resets the phone's.
+        await handOffDailyTarget(userId);
       }
       useGamificationStore.getState().reset();
       // Calendar caches are per-user range blobs; clear them so the next account
@@ -209,6 +212,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 setOnAuthExpired(() => {
   if (!useAuthStore.getState().isAuthenticated) return;
   log('[auth] session expired — signing out');
+  const expiredUserId = useAuthStore.getState().user?.id;
+  if (expiredUserId) void handOffDailyTarget(expiredUserId);
   disconnectTimerSocket();
   useGamificationStore.getState().reset();
   useAuthStore.setState({

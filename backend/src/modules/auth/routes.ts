@@ -17,6 +17,7 @@ import {
 } from '../../lib/resetToken';
 import { config } from '../../config';
 import { CURRENT_TERMS_VERSION } from '../../lib/terms';
+import { dailyTargetError } from '../../lib/dailyTarget';
 export const authRouter = Router();
 
 // Email is stored and matched lowercase. Without this, signing up as
@@ -360,6 +361,7 @@ authRouter.post('/auth/logout', async (req: Request, res: Response) => {
           publicProfile: user.publicProfile,
           showOnLeaderboard: user.showOnLeaderboard,
           shareFocusStats: user.shareFocusStats,
+          dailyFocusMinutes: user.dailyFocusMinutes,
           termsAcceptedAt: user.termsAcceptedAt,
           termsVersion: user.termsVersion,
         },
@@ -453,20 +455,41 @@ authRouter.delete('/auth/account', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * The profile fields the app edits: the avatar emoji and the daily focus
+ * target. Either or both; an empty body is refused. The target is checked
+ * before the Zod parse so its two failures carry their own codes, which the
+ * app reads to tell a bad value from a missing field.
+ */
 authRouter.patch('/auth/me/profile', async (req: Request, res: Response) => {
   try {
     const userId = authenticate(req);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    if (body.dailyFocusMinutes !== undefined) {
+      const targetError = dailyTargetError(body.dailyFocusMinutes);
+      if (targetError) {
+        res.status(400).json({ success: false, error: targetError.message, code: targetError.code });
+        return;
+      }
+    }
+
     const schema = z.object({
-      avatarEmoji: z.string().min(1).max(16),
+      avatarEmoji: z.string().min(1).max(16).optional(),
+      dailyFocusMinutes: z.number().int().optional(),
     });
-    const { avatarEmoji } = schema.parse(req.body);
+    const data = schema.parse(body);
+    if (data.avatarEmoji === undefined && data.dailyFocusMinutes === undefined) {
+      res.status(400).json({ success: false, error: 'No profile fields provided' });
+      return;
+    }
 
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: { avatarEmoji },
+    const user = await prisma.user.update({ where: { id: userId }, data });
+
+    res.json({
+      success: true,
+      data: { avatarEmoji: user.avatarEmoji, dailyFocusMinutes: user.dailyFocusMinutes },
     });
-
-    res.json({ success: true, data: { avatarEmoji: user.avatarEmoji } });
   } catch (error) {
     if (handleZodError(res, error)) return;
     if (handleAuthError(res, error)) return;

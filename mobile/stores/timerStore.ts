@@ -21,7 +21,7 @@ import { elapsedInPhase, remainingInPhase, type TimerPhase } from '../lib/phaseD
 import { nextPlannedFocusSeconds } from '../lib/sessionPlan';
 import { creditableSessionSeconds, MAX_SESSION_SECONDS } from '../lib/sessionCredit';
 import { log } from '../lib/log';
-import { migrateDailyGoal, clampGoalMinutes } from '../lib/dailyTarget';
+import { migrateDailyGoal, clampGoalMinutes, DEFAULT_DAILY_TARGET_MINUTES } from '../lib/dailyTarget';
 import { isFocusSessionLocked, setSessionLocked, type TimerStatus } from './sessionLock';
 
 export type { TimerPhase };
@@ -147,7 +147,7 @@ const DEFAULT_SETTINGS: Settings = {
   shortBreakDuration: 300,
   longBreakDuration: 900,
   sessionsUntilLong: 4,
-  dailyFocusMinutes: 200,
+  dailyFocusMinutes: DEFAULT_DAILY_TARGET_MINUTES,
 };
 
 // Single definition of the local-date convention lives in utils/date.ts.

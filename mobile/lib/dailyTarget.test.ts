@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  DEFAULT_DAILY_TARGET_MINUTES, resolveDailyTarget, targetToKeepOnSignOut,
   clampGoalMinutes,
   stepGoalMinutes,
   migrateDailyGoal,
@@ -222,5 +223,40 @@ describe('targetProgress', () => {
     // The whole point of the change: four 50-minute sessions against a
     // 200-minute goal is done, and no longer reads as "4 sessions left".
     expect(targetProgress(4 * 50 * MIN, 200 * MIN)).toEqual({ kind: 'reached' });
+  });
+});
+
+describe('resolveDailyTarget (kept with the account)', () => {
+  const base = { server: null, local: DEFAULT_DAILY_TARGET_MINUTES, pending: null, migrated: false };
+
+  it('takes the server value on a new phone or after a reinstall', () => {
+    expect(resolveDailyTarget({ ...base, server: 180 })).toEqual({ apply: 180, push: null });
+    expect(resolveDailyTarget({ ...base, server: 180, local: 180 })).toEqual({ apply: null, push: null });
+  });
+
+  it('lets an unsent edit win over the server, and sends it', () => {
+    expect(resolveDailyTarget({ ...base, server: 180, local: 90, pending: 90 })).toEqual({ apply: null, push: 90 });
+    expect(resolveDailyTarget({ ...base, server: 180, pending: 90 })).toEqual({ apply: 90, push: 90 });
+  });
+
+  it('sends up a changed phone value once, when the server has none', () => {
+    expect(resolveDailyTarget({ ...base, local: 120 })).toEqual({ apply: null, push: 120 });
+    expect(resolveDailyTarget({ ...base, local: 120, migrated: true })).toEqual({ apply: null, push: null });
+  });
+
+  it('does nothing when both sides are at the default or empty', () => {
+    expect(resolveDailyTarget(base)).toEqual({ apply: null, push: null });
+  });
+});
+
+describe('targetToKeepOnSignOut', () => {
+  it('keeps an unsent edit, or a changed value that never reached the server', () => {
+    expect(targetToKeepOnSignOut({ local: 90, pending: 90, migrated: true })).toBe(90);
+    expect(targetToKeepOnSignOut({ local: 120, pending: null, migrated: false })).toBe(120);
+  });
+
+  it('keeps nothing once the account has the value, or at the default', () => {
+    expect(targetToKeepOnSignOut({ local: 120, pending: null, migrated: true })).toBeNull();
+    expect(targetToKeepOnSignOut({ local: DEFAULT_DAILY_TARGET_MINUTES, pending: null, migrated: false })).toBeNull();
   });
 });
