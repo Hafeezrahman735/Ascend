@@ -33,6 +33,12 @@ type Tx = Prisma.TransactionClient;
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
+/** When a past day's recurring task was ticked off, local time. */
+const HABIT_DONE_HOUR = 18;
+
+/** The account's daily target: today's 3h 5m reads as most of the way there. */
+const MAIN_DAILY_TARGET_MINUTES = 240;
+
 export interface SeedOptions {
   email: string;
   password: string;
@@ -176,6 +182,7 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
         passwordHash: mainHash,
         avatarEmoji: MAIN_AVATAR,
         xp: MAIN_XP,
+        dailyFocusMinutes: MAIN_DAILY_TARGET_MINUTES,
         createdAt: noonOf(ARCHIVE_DAYS + 5),
       },
     });
@@ -209,6 +216,21 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
     };
 
     // ── Tasks ─────────────────────────────────────────────────────────────
+    // A one-off task's time lives on its work blocks (task-due-and-work-blocks):
+    // today's from the plan, a later one on the due day from its slot.
+    const blocksFor = (t: (typeof TASKS)[number]) => [
+      ...main.todayBlocks
+        .filter((b) => b.task === t.key)
+        .map((b) => ({ userId: user.id, date: today, startMinutes: b.startMinutes, endMinutes: b.endMinutes })),
+      ...(t.slot && t.dueInDays !== undefined && t.dueInDays > 0
+        ? [{
+          userId: user.id,
+          date: dayKey(t.dueInDays),
+          startMinutes: t.slot.startHour * 60,
+          endMinutes: t.slot.startHour * 60 + t.slot.minutes,
+        }]
+        : []),
+    ];
     const taskRows = new Map<TaskKey, { id: string; title: string; tag: string; priority: string; goalId: string | null }>();
     const taskCompletions: Date[] = [];
     for (const t of TASKS) {
@@ -231,14 +253,7 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
           taskGoalId: goal?.id ?? null,
           dueDate: t.dueInDays === undefined ? null : calendarDay(dayKey(t.dueInDays)),
           // A one-off task's time lives on a work block (task-due-and-work-blocks).
-          blocks: t.slot && t.dueInDays !== undefined
-            ? { create: [{
-              userId: user.id,
-              date: dayKey(t.dueInDays),
-              startMinutes: t.slot.startHour * 60,
-              endMinutes: t.slot.startHour * 60 + t.slot.minutes,
-            }] }
-            : undefined,
+          blocks: { create: blocksFor(t) },
           isCompleted: completedAt !== null,
           completedAt,
           sessionsOnTask: stats.count,
@@ -268,8 +283,9 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
           tags: [h.tag],
           priority: 'medium',
           estimatedMinutes: h.minutes,
-          startMinutes: h.startHour * 60,
-          endMinutes: h.startHour * 60 + h.minutes,
+          // No time of day: see HABITS.
+          startMinutes: null,
+          endMinutes: null,
           taskGoalId: goal?.id ?? null,
           isRecurring: true,
           recurringDays: h.days,
@@ -279,9 +295,9 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
       });
 
       // Today's tick lands after its session today, or a while ago if it had
-      // none; earlier days an hour after the habit's slot.
+      // none; earlier days in the early evening.
       const doneAt = (dateKey: string): Date => {
-        if (dateKey !== today) return zonedInstant(dateKey, Math.min(23, h.startHour + 1), 0, timeZone);
+        if (dateKey !== today) return zonedInstant(dateKey, HABIT_DONE_HOUR, 0, timeZone);
         return todays.last
           ? new Date(todays.last.getTime() + 2 * MINUTE_MS)
           : new Date(Math.max(zonedInstant(today, 0, 30, timeZone).getTime(), now.getTime() - 150 * MINUTE_MS));

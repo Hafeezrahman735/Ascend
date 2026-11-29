@@ -77,13 +77,13 @@ beforeEach(async () => {
 });
 
 describe('seedDemoAccount — the Focus and Profile screens', () => {
-  it('logs in to a 12-day streak with 3 sessions and 1h 40m today, which streak-check keeps', async () => {
+  it('logs in to a 12-day streak with 5 sessions and 3h 5m today, which streak-check keeps', async () => {
     const { api, timeZone, account } = await seed();
     const today = dateKeyIn(new Date(), timeZone);
 
     const me = await api.get('/auth/me');
     expect(me.status).toBe(200);
-    expect(me.body.data).toMatchObject({ username: MAIN_USERNAME, currentStreak: 12, longestStreak: 12 });
+    expect(me.body.data).toMatchObject({ username: MAIN_USERNAME, currentStreak: 12, longestStreak: 12, dailyFocusMinutes: 240 });
     expect(me.body.data.termsAcceptedAt).not.toBeNull();
 
     // The profile totals are the sessions, not a number written beside them.
@@ -97,8 +97,8 @@ describe('seedDemoAccount — the Focus and Profile screens', () => {
 
     const sessions = await api.get('/timer/sessions');
     const todays = await prisma.session.findMany({ where: { userId: account.id, localDate: today } });
-    expect(todays).toHaveLength(3);
-    expect(todays.reduce((sum, s) => sum + s.durationSeconds, 0)).toBe(100 * 60);
+    expect(todays).toHaveLength(5);
+    expect(todays.reduce((sum, s) => sum + s.durationSeconds, 0)).toBe(185 * 60);
     const served = new Set((sessions.body.data.sessions as { id: string }[]).map((s) => s.id));
     for (const s of todays) expect(served.has(s.id)).toBe(true);
   });
@@ -135,18 +135,24 @@ describe('seedDemoAccount — the Tasks screen', () => {
 
     const dueSoon = tasks.filter((t) => !t.isOccurrence && !t.isCompleted && daysLeft(t) !== null && daysLeft(t)! >= 0 && daysLeft(t)! <= 2);
     expect(dueSoon.map((t) => t.title).sort()).toEqual([
-      'Build iOS Live Activity for the focus timer',
-      'Write integration tests for the auth routes',
-      'Write the LinkedIn launch post for Ascend',
+      'Acme logo concepts, round 2',
+      'Build the Northwind pricing page',
+      'Fix the Fieldnote checkout on small phones',
+      'Prep the Northwind client review',
     ]);
 
     // Today's recurring rows are done, bar the one left open to tick off.
     const habitsToday = tasks.filter((t) => t.isOccurrence);
     expect(habitsToday.length).toBeGreaterThan(1);
-    expect(habitsToday.filter((t) => !t.isCompleted).map((t) => t.title)).toEqual(['Plan tomorrow’s focus blocks']);
+    expect(habitsToday.filter((t) => !t.isCompleted).map((t) => t.title)).toEqual(['Plan tomorrow’s work blocks']);
 
-    const live = tasks.find((t) => t.title.startsWith('Build iOS Live Activity'))!;
-    expect(live).toMatchObject({ sessionsOnTask: 1, estimatedMinutes: 200, totalTimeOnTask: 50 * 60 });
+    // Today's lead task: two sessions today and one yesterday, of four.
+    const pricing = tasks.find((t) => t.title === 'Build the Northwind pricing page')!;
+    expect(pricing).toMatchObject({ sessionsOnTask: 3, estimatedMinutes: 200, totalTimeOnTask: 125 * 60 });
+
+    // Nothing open is overdue: no pile on Today.
+    const overdue = tasks.filter((t) => !t.isOccurrence && !t.isCompleted && daysLeft(t) !== null && daysLeft(t)! < 0);
+    expect(overdue.map((t) => t.title)).toEqual([]);
 
     for (const t of tasks) {
       expect(Number.isFinite(t.totalTimeOnTask)).toBe(true);
@@ -176,11 +182,11 @@ describe('seedDemoAccount — the Tasks screen', () => {
     expect(templates).toHaveLength(HABITS.length);
     const by = (title: string) => templates.find((t) => t.title === title)!;
 
-    expect(by('30-day SQL challenge').dueDate!.slice(0, 10) > today).toBe(true);
-    expect(by('Daily Kaggle notebook').dueDate!.slice(0, 10) < today).toBe(true);
-    expect(by('Daily Kaggle notebook').nextOccurrence ?? null).toBeNull();
+    expect(by('30-day type study').dueDate!.slice(0, 10) > today).toBe(true);
+    expect(by('Webflow course, one lesson').dueDate!.slice(0, 10) < today).toBe(true);
+    expect(by('Webflow course, one lesson').nextOccurrence ?? null).toBeNull();
     expect(by('Weekly review').recurringDays).toEqual(['sun']);
-    expect(by('Plan tomorrow’s focus blocks').currentStreak).toBe(2);
+    expect(by('Plan tomorrow’s work blocks').currentStreak).toBe(2);
   });
 });
 
@@ -208,11 +214,13 @@ describe('seedDemoAccount — time analytics and the calendar', () => {
     const goals = res.body.data as { title: string; plannedMinutes: number | null; timePace: { status: string } }[];
     const status = (title: string) => goals.find((g) => g.title === title)!.timePace.status;
 
-    expect(['ahead', 'behind', 'on_pace']).toContain(status('Ship Ascend v1.1'));
-    expect(['ahead', 'behind', 'on_pace']).toContain(status('Land an ML/SWE role'));
-    expect(status('Build an ML portfolio')).toBe('no_deadline');
-    expect(status('Read 12 technical books this year')).toBe('no_plan');
-    expect(status('Launch Ascend v1.0')).toBe('completed');
+    // The route's own sums agree with what checkPlan pinned.
+    expect(status('Northwind website')).toBe('behind');
+    expect(status('Acme rebrand')).toBe('ahead');
+    expect(status('Fieldnote app redesign')).toBe('on_pace');
+    expect(status('Studio portfolio refresh')).toBe('no_deadline');
+    expect(status('Running the studio')).toBe('no_plan');
+    expect(status('Kestrel Coffee website')).toBe('completed');
   });
 
   it('fills the calendar with tasks, recurring tasks, events, notes and deadlines', async () => {
@@ -221,7 +229,7 @@ describe('seedDemoAccount — time analytics and the calendar', () => {
     const res = await api.get(`/calendar?start=${shiftDateKey(today, -14)}&end=${shiftDateKey(today, 21)}`);
     expect(res.status).toBe(200);
 
-    const items = res.body.data.items as { type: string; date: string; data: { title?: string; startMinutes?: number | null } }[];
+    const items = res.body.data.items as { type: string; date: string; data: { title?: string; startMinutes?: number | null; endMinutes?: number | null } }[];
     const types = new Set(items.map((i) => i.type));
     for (const type of ['work_block', 'task_due', 'habit_instance', 'event', 'note', 'goal_deadline']) expect(types).toContain(type);
 
@@ -230,6 +238,13 @@ describe('seedDemoAccount — time analytics and the calendar', () => {
     expect(events.some((e) => e.data.startMinutes === null)).toBe(true);
     // A slotted demo task sits on the timeline through its work block.
     expect(items.some((i) => i.type === 'work_block' && typeof i.data.startMinutes === 'number')).toBe(true);
+
+    // Today's plan, the hero shot: four timed blocks, 4h 15m in all. No
+    // timed recurring task adds to it.
+    const todays = items.filter((i) => i.date === today && (i.type === 'work_block' || i.type === 'habit_instance'));
+    const timed = todays.filter((i) => i.data.startMinutes != null);
+    expect(timed).toHaveLength(4);
+    expect(timed.reduce((sum, i) => sum + (i.data.endMinutes ?? 0) - (i.data.startMinutes ?? 0), 0)).toBe(255);
     expect(items.some((i) => i.type === 'note' && i.date > today)).toBe(true);
   });
 });

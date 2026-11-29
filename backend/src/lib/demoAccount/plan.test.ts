@@ -3,8 +3,8 @@ import { achievements } from '../achievementSeedData';
 import { dayNameFromLocalDate } from '../localDate';
 import { FRIENDS, GOALS, HABITS, TASKS } from './content';
 import {
-  ARCHIVE_DAYS, DayTooShortError, MAIN_HISTORY_DAYS, archiveSessionsByDay, calendarEvents, checkPlan, deriveUnlocks,
-  habitEndDate, leaderboardOf, planFriend, planMain, sumMinutes,
+  ARCHIVE_DAYS, DayTooShortError, GOAL_PACE, MAIN_HISTORY_DAYS, archiveSessionsByDay, calendarEvents, checkPlan,
+  deriveUnlocks, goalPaces, habitEndDate, leaderboardOf, planFriend, planMain, sumMinutes,
 } from './plan';
 import { checkDemoTarget } from './target';
 import { dateKeyIn, shiftDateKey, streaksFrom, zonedInstant } from './time';
@@ -60,12 +60,36 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
     expect(streak).toMatchObject({ current: 12, longest: 12, lastActive: main.today });
   });
 
-  it('puts exactly 3 sessions and 1h 40m on today, all already finished', () => {
-    expect(today).toHaveLength(3);
-    expect(sumMinutes(today)).toBe(100);
+  it('puts exactly 5 sessions and 3h 5m on today, all already finished', () => {
+    expect(today).toHaveLength(5);
+    expect(sumMinutes(today)).toBe(185);
     for (const s of today) {
       expect(dateKeyIn(s.startedAt, timeZone)).toBe(main.today);
       expect(s.completedAt.getTime()).toBeLessThan(now.getTime());
+    }
+  });
+
+  it('runs each planned task’s session inside its block, and keeps today’s blocks on today', () => {
+    const minuteOfDay = (d: Date) => {
+      const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .format(d).split(':').map(Number);
+      return h * 60 + m;
+    };
+    for (const b of main.todayBlocks) {
+      expect(b.startMinutes).toBeGreaterThanOrEqual(0);
+      expect(b.endMinutes).toBeLessThanOrEqual(23 * 60 + 55);
+    }
+    for (const s of today) {
+      if (s.strand.kind !== 'task') continue;
+      const key = s.strand.key;
+      const block = main.todayBlocks.find((b) => b.task === key);
+      if (!block) {
+        // Only the email session is meant to be unplanned.
+        expect(key).toBe('admin');
+        continue;
+      }
+      expect(minuteOfDay(s.startedAt)).toBeGreaterThanOrEqual(block.startMinutes);
+      expect(minuteOfDay(s.completedAt)).toBeLessThanOrEqual(block.endMinutes);
     }
   });
 
@@ -103,10 +127,9 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
     }
   });
 
-  it('gives the Live Activity exactly its one session today, ~25% of a 4-session estimate', () => {
-    const live = main.sessions.filter((s) => s.strand.kind === 'task' && s.strand.key === 'live-activity');
-    expect(live).toHaveLength(1);
-    expect(live[0].dateKey).toBe(main.today);
+  it('gives each client goal the pace the Goals lens screenshot needs', () => {
+    const paces = goalPaces(main);
+    for (const [key, status] of Object.entries(GOAL_PACE)) expect(paces.get(key as never)?.status).toBe(status);
   });
 
   it('only logs habit time on days the habit was done', () => {
@@ -128,9 +151,9 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
 describe('habit streaks', () => {
   const main = planMain(new Date('2026-09-23T17:05:00Z'), CHICAGO);
 
-  it('matches the brief: reading 12 days, LeetCode 8 weekdays, done today except the one left open', () => {
-    expect(main.habits.get('reading')).toMatchObject({ currentStreak: 12, scheduledToday: true });
-    expect(main.habits.get('leetcode')).toMatchObject({ currentStreak: 8, scheduledToday: true });
+  it('matches the brief: sketch 12 days, client notes 8 weekdays, done today except the one left open', () => {
+    expect(main.habits.get('sketch')).toMatchObject({ currentStreak: 12, scheduledToday: true });
+    expect(main.habits.get('client-updates')).toMatchObject({ currentStreak: 8, scheduledToday: true });
     for (const h of main.habits.values()) {
       if (h.scheduledToday && !h.pendingToday) expect(h.completedOn[0]).toBe(main.today);
     }
@@ -202,15 +225,15 @@ describe.each(RUNS)('recurring tasks — $label', ({ now, timeZone }) => {
   });
 
   it('counts the streak of the one missed yesterday from today', () => {
-    expect(history('sql-challenge')).toMatchObject({ scheduledToday: true, pendingToday: false, currentStreak: 1 });
+    expect(history('type-study')).toMatchObject({ scheduledToday: true, pendingToday: false, currentStreak: 1 });
   });
 
   it('never completes an ended one after its end date, nor today', () => {
-    const spec = HABITS.find((h) => h.key === 'kaggle-notebook')!;
+    const spec = HABITS.find((h) => h.key === 'webflow-course')!;
     const end = habitEndDate(spec, main.today)!;
     expect(end < main.today).toBe(true);
-    expect(history('kaggle-notebook').scheduledToday).toBe(false);
-    for (const day of history('kaggle-notebook').completedOn) expect(day <= end).toBe(true);
+    expect(history('webflow-course').scheduledToday).toBe(false);
+    for (const day of history('webflow-course').completedOn) expect(day <= end).toBe(true);
   });
 
   it('only completes each one on its own days, and never before it started', () => {
@@ -247,6 +270,29 @@ describe('calendar events', () => {
     }
     expect(events.some((e) => e.startMinutes === null)).toBe(true);
     expect(events.some((e) => e.dayOffset < 0) && events.some((e) => e.dayOffset > 0)).toBe(true);
+  });
+});
+
+describe('today’s plan, the hero screenshot', () => {
+  it('reads "3h 5m of 4h 15m planned · 25m unplanned" when seeded at 2:30 PM', () => {
+    // 20:30 UTC is 2:30 PM in Chicago in November.
+    const main = planMain(new Date('2026-11-30T20:30:00Z'), CHICAGO);
+    const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    expect(main.todayBlocks.map((b) => `${b.task} ${clock(b.startMinutes)}-${clock(b.endMinutes)}`)).toEqual([
+      'nw-pricing 9:00-10:30', 'acme-logo 11:00-12:00', 'fn-checkout 13:30-14:30', 'nw-review 15:30-16:15',
+    ]);
+    const planned = main.todayBlocks.reduce((sum, b) => sum + b.endMinutes - b.startMinutes, 0);
+    const today = main.sessions.filter((s) => s.dateKey === main.today);
+    const unplanned = today.filter((s) => s.strand.kind !== 'task' || !main.todayBlocks.some((b) => b.task === (s.strand as { key: string }).key));
+    expect(planned).toBe(255);
+    expect(sumMinutes(today)).toBe(185);
+    expect(sumMinutes(unplanned)).toBe(25);
+  });
+
+  it('drops a block still ahead rather than run it past midnight', () => {
+    // 11:40 PM in Chicago: the review block would start after midnight.
+    const main = planMain(new Date('2026-12-01T05:40:00Z'), CHICAGO);
+    expect(main.todayBlocks.map((b) => b.task)).toEqual(['nw-pricing', 'acme-logo', 'fn-checkout']);
   });
 });
 

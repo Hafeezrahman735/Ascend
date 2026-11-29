@@ -7,12 +7,14 @@
 import { hashUnit } from '../demoHistory';
 import { dayNameFromLocalDate } from '../localDate';
 import { isScheduledOn } from '../recurrence';
-import { localHourIn } from '../localParts';
+import { localHourIn, makeMinuteFormatter, minuteOf } from '../localParts';
+import { computeTimePace, type TimePace, type TimePaceStatus } from '../timePace';
 import { dateKeyIn, shiftDateKey, streaksFrom, zonedInstant } from './time';
 import { getRankTitle } from '../rank';
 import {
-  EVENTS, FIXED_DAYS, FIXED_ONLY_TASKS, FRIENDS, HABITS, MAIN_USERNAME, MAIN_XP, SESSIONS_BY_DAY, TASKS, WEEKLY_EVENTS,
-  type FixedBlock, type FriendSpec, type HabitKey, type HabitSpec, type Strand, type TaskKey,
+  EVENTS, FIXED_DAYS, FIXED_ONLY_TASKS, FRIENDS, GOALS, HABITS, MAIN_USERNAME, MAIN_XP, SESSIONS_BY_DAY, TASKS, TODAY_PLAN,
+  WEEKLY_EVENTS,
+  type ClockTime, type FixedBlock, type FriendSpec, type GoalKey, type HabitKey, type HabitSpec, type Strand, type TaskKey,
 } from './content';
 
 const MINUTE_MS = 60_000;
@@ -176,8 +178,61 @@ export function habitHistory(habit: HabitSpec, today: string): HabitHistory {
 
 // ── The main account's sessions ────────────────────────────────────────────
 
-/** Minutes before `now` that today's blocks end, last block first. */
-const TODAY_GAP_MINUTES = 35;
+// ── Today ────────────────────────────────────────────────────────────────
+
+/** The last session of the day ends at least this long before the seed runs. */
+const TODAY_GAP_MINUTES = 25;
+/** Today's template slides in steps of this, so the times stay round. */
+const TODAY_SHIFT_STEP = 15;
+/** No block may run past this. */
+const DAY_END_MINUTES = 23 * 60 + 55;
+
+export interface TodayBlock {
+  task: TaskKey;
+  /** Minutes from local midnight. */
+  startMinutes: number;
+  endMinutes: number;
+}
+
+const clockMinutes = ([h, m]: ClockTime) => h * 60 + m;
+
+/** Minutes past local midnight at `now` in the zone. */
+function localMinutesOf(now: Date, timeZone: string): number {
+  return (localHourIn(now, timeZone) ?? 0) * 60 + minuteOf(makeMinuteFormatter(timeZone), now);
+}
+
+/**
+ * TODAY_PLAN on the clock. The template is written for a run at about 2:30 PM;
+ * at any other time it slides whole, so the last session ended about half an
+ * hour ago and the gaps between blocks stay as written. A block still ahead
+ * that would run past midnight slides back to fit, and is dropped if that
+ * would put it in the past. Throws early in the day, when the morning would
+ * have to start before midnight.
+ */
+export function layOutToday(now: Date, timeZone: string): { sessions: MainSession[]; blocks: TodayBlock[] } {
+  const today = dateKeyIn(now, timeZone);
+  const nowMinutes = localMinutesOf(now, timeZone);
+  const templateEnd = Math.max(...TODAY_PLAN.sessions.map((s) => clockMinutes(s.start) + s.minutes));
+  const shift = Math.floor((nowMinutes - TODAY_GAP_MINUTES - templateEnd) / TODAY_SHIFT_STEP) * TODAY_SHIFT_STEP;
+
+  const starts = [...TODAY_PLAN.blocks, ...TODAY_PLAN.sessions].map((x) => clockMinutes(x.start));
+  if (Math.min(...starts) + shift < 0) throw new DayTooShortError(today);
+
+  const at = (minutes: number) => zonedInstant(today, Math.floor(minutes / 60), minutes % 60, timeZone);
+  const sessions = TODAY_PLAN.sessions.map((s): MainSession => {
+    const start = clockMinutes(s.start) + shift;
+    return { dateKey: today, startedAt: at(start), completedAt: at(start + s.minutes), minutes: s.minutes, strand: s.strand };
+  });
+
+  const blocks: TodayBlock[] = [];
+  for (const b of TODAY_PLAN.blocks) {
+    const start = Math.min(clockMinutes(b.start) + shift, DAY_END_MINUTES - b.minutes);
+    const slidBack = start < clockMinutes(b.start) + shift;
+    if (slidBack && start <= nowMinutes) continue;
+    blocks.push({ task: b.task, startMinutes: start, endMinutes: start + b.minutes });
+  }
+  return { sessions, blocks };
+}
 
 /**
  * How many sessions a task may carry. A finished task lands on its estimate at
@@ -270,6 +325,8 @@ export function archiveSessionsByDay(today: string): Map<number, number> {
 export interface MainPlan {
   today: string;
   sessions: MainSession[];
+  /** Today's work blocks, on the clock. Later days' come from TaskSpec.slot. */
+  todayBlocks: TodayBlock[];
   habits: Map<HabitKey, HabitHistory>;
 }
 
@@ -283,9 +340,10 @@ export function planMain(now: Date, timeZone: string): MainPlan {
 
   // Sessions already spoken for by the fixed days count against each cap.
   const used = new Map<TaskKey, number>();
-  for (const block of Object.values(FIXED_DAYS).flat()) {
+  for (const block of [...Object.values(FIXED_DAYS).flat(), ...TODAY_PLAN.sessions]) {
     if (block.strand.kind === 'task') used.set(block.strand.key, (used.get(block.strand.key) ?? 0) + 1);
   }
+  const todayPlan = layOutToday(now, timeZone);
 
   // Most recent first, so the hand-shaped days take their share of each
   // task's cap before the generated ones do.
@@ -294,21 +352,17 @@ export function planMain(now: Date, timeZone: string): MainPlan {
     ...archiveSessionsByDay(today),
   ].sort((a, b) => a[0] - b[0]);
 
-  const sessions: MainSession[] = [];
+  const sessions: MainSession[] = [...todayPlan.sessions];
   for (const [daysAgo, count] of dayCounts) {
+    if (daysAgo === 0) continue;
     const dateKey = shiftDateKey(today, -daysAgo);
     const blocks = FIXED_DAYS[daysAgo] ?? generatedBlocks(daysAgo, count, dateKey, habitsDone, used);
-    const minutes = blocks.map((b) => b.minutes);
-
-    const laidOut = daysAgo === 0
-      ? layOutBackwardsFrom(new Date(now.getTime() - TODAY_GAP_MINUTES * MINUTE_MS), minutes, 20, timeZone)
-      : layOutPastDay(dateKey, minutes, timeZone, `main:${daysAgo}`);
-
-    laidOut.forEach((slot, i) => sessions.push({ ...slot, strand: blocks[i].strand }));
+    layOutPastDay(dateKey, blocks.map((b) => b.minutes), timeZone, `main:${daysAgo}`)
+      .forEach((slot, i) => sessions.push({ ...slot, strand: blocks[i].strand }));
   }
 
   sessions.sort((a, b) => a.completedAt.getTime() - b.completedAt.getTime());
-  return { today, sessions, habits };
+  return { today, sessions, todayBlocks: todayPlan.blocks, habits };
 }
 
 // ── Calendar events ─────────────────────────────────────────────────────────
@@ -568,8 +622,48 @@ export function checkPlan(main: MainPlan, board: LeaderboardRow[]): void {
   const problems: string[] = [];
   if (streak.current !== 12) problems.push(`day streak is ${streak.current}, expected 12`);
   if (streak.longest !== 12) problems.push(`longest streak is ${streak.longest}, expected 12 (the live one)`);
-  if (today.length !== 3) problems.push(`${today.length} sessions today, expected 3`);
-  if (sumMinutes(today) !== 100) problems.push(`${sumMinutes(today)} focus minutes today, expected 100`);
+  if (today.length !== TODAY_PLAN.sessions.length) problems.push(`${today.length} sessions today, expected ${TODAY_PLAN.sessions.length}`);
   if (position < 2 || position > 3) problems.push(`leaderboard position ${position}, expected 2 or 3`);
+  const paces = goalPaces(main);
+  for (const [key, expected] of Object.entries(GOAL_PACE) as [GoalKey, TimePaceStatus][]) {
+    const status = paces.get(key)?.status;
+    if (status !== expected) problems.push(`goal ${key} is ${status}, expected ${expected}`);
+  }
   if (problems.length > 0) throw new Error(`Demo plan is inconsistent: ${problems.join('; ')}`);
+}
+
+// ── Goal pace ──────────────────────────────────────────────────────────────
+
+/** The pace the client goals must show on the Goals lens: one of each. */
+export const GOAL_PACE: Partial<Record<GoalKey, TimePaceStatus>> = {
+  northwind: 'behind',
+  acme: 'ahead',
+  fieldnote: 'on_pace',
+};
+
+/** The goal a session counts toward, through its task or recurring task. */
+function goalOf(strand: Strand): GoalKey | undefined {
+  if (strand.kind === 'task') return TASKS.find((t) => t.key === strand.key)?.goal;
+  if (strand.kind === 'habit') return HABITS.find((h) => h.key === strand.key)?.goal;
+  return undefined;
+}
+
+/**
+ * Each goal's time pace as GET /task-goals computes it: the same function,
+ * over the focus the plan puts on the goal, from the day it was created.
+ */
+export function goalPaces(main: MainPlan): Map<GoalKey, TimePace> {
+  const seconds = new Map<GoalKey, number>();
+  for (const s of main.sessions) {
+    const goal = goalOf(s.strand);
+    if (goal) seconds.set(goal, (seconds.get(goal) ?? 0) + s.minutes * 60);
+  }
+  return new Map(GOALS.map((g): [GoalKey, TimePace] => [g.key, computeTimePace({
+    plannedMinutes: g.plannedHours === undefined ? null : g.plannedHours * 60,
+    actualSeconds: seconds.get(g.key) ?? 0,
+    isCompleted: g.completedDaysAgo !== undefined,
+    startDay: shiftDateKey(main.today, -g.createdDaysAgo),
+    deadline: g.deadlineInDays === undefined ? null : shiftDateKey(main.today, g.deadlineInDays),
+    today: main.today,
+  })]));
 }
