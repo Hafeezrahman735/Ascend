@@ -202,7 +202,7 @@ function localMinutesOf(now: Date, timeZone: string): number {
 }
 
 /**
- * TODAY_PLAN on the clock. The template is written for a run at about 2:30 PM;
+ * TODAY_PLAN on the clock. The template is written for a run at about 5:30 PM;
  * at any other time it slides whole, so the last session ended about half an
  * hour ago and the gaps between blocks stay as written. A block still ahead
  * that would run past midnight slides back to fit, and is dropped if that
@@ -636,7 +636,7 @@ export function checkPlan(main: MainPlan, board: LeaderboardRow[]): void {
 
 /** The pace the client goals must show on the Goals lens: one of each. */
 export const GOAL_PACE: Partial<Record<GoalKey, TimePaceStatus>> = {
-  northwind: 'behind',
+  bloom: 'behind',
   acme: 'ahead',
   fieldnote: 'on_pace',
 };

@@ -135,10 +135,10 @@ describe('seedDemoAccount — the Tasks screen', () => {
 
     const dueSoon = tasks.filter((t) => !t.isOccurrence && !t.isCompleted && daysLeft(t) !== null && daysLeft(t)! >= 0 && daysLeft(t)! <= 2);
     expect(dueSoon.map((t) => t.title).sort()).toEqual([
-      'Acme logo concepts, round 2',
-      'Build the Northwind pricing page',
-      'Fix the Fieldnote checkout on small phones',
-      'Prep the Northwind client review',
+      'Build a ChatGPT prompt library for Fieldnote',
+      'Edit Acme’s YouTube video: 5 AI tools for small teams',
+      'Prep Bloom Bakery’s monthly analytics report',
+      'Write next week’s Instagram captions for Bloom Bakery',
     ]);
 
     // Today's recurring rows are done, bar the one left open to tick off.
@@ -147,7 +147,7 @@ describe('seedDemoAccount — the Tasks screen', () => {
     expect(habitsToday.filter((t) => !t.isCompleted).map((t) => t.title)).toEqual(['Plan tomorrow’s work blocks']);
 
     // Today's lead task: two sessions today and one yesterday, of four.
-    const pricing = tasks.find((t) => t.title === 'Build the Northwind pricing page')!;
+    const pricing = tasks.find((t) => t.title === 'Write next week’s Instagram captions for Bloom Bakery')!;
     expect(pricing).toMatchObject({ sessionsOnTask: 3, estimatedMinutes: 200, totalTimeOnTask: 125 * 60 });
 
     // Nothing open is overdue: no pile on Today.
@@ -182,9 +182,9 @@ describe('seedDemoAccount — the Tasks screen', () => {
     expect(templates).toHaveLength(HABITS.length);
     const by = (title: string) => templates.find((t) => t.title === title)!;
 
-    expect(by('30-day type study').dueDate!.slice(0, 10) > today).toBe(true);
-    expect(by('Webflow course, one lesson').dueDate!.slice(0, 10) < today).toBe(true);
-    expect(by('Webflow course, one lesson').nextOccurrence ?? null).toBeNull();
+    expect(by('30-day short-video challenge').dueDate!.slice(0, 10) > today).toBe(true);
+    expect(by('AI automation course, one lesson').dueDate!.slice(0, 10) < today).toBe(true);
+    expect(by('AI automation course, one lesson').nextOccurrence ?? null).toBeNull();
     expect(by('Weekly review').recurringDays).toEqual(['sun']);
     expect(by('Plan tomorrow’s work blocks').currentStreak).toBe(2);
   });
@@ -215,12 +215,12 @@ describe('seedDemoAccount — time analytics and the calendar', () => {
     const status = (title: string) => goals.find((g) => g.title === title)!.timePace.status;
 
     // The route's own sums agree with what checkPlan pinned.
-    expect(status('Northwind website')).toBe('behind');
-    expect(status('Acme rebrand')).toBe('ahead');
-    expect(status('Fieldnote app redesign')).toBe('on_pace');
-    expect(status('Studio portfolio refresh')).toBe('no_deadline');
-    expect(status('Running the studio')).toBe('no_plan');
-    expect(status('Kestrel Coffee website')).toBe('completed');
+    expect(status('Bloom Bakery social media')).toBe('behind');
+    expect(status('Acme YouTube channel')).toBe('ahead');
+    expect(status('Fieldnote AI content system')).toBe('on_pace');
+    expect(status('Grow my own LinkedIn')).toBe('no_deadline');
+    expect(status('Running the business')).toBe('no_plan');
+    expect(status('Kestrel Fitness launch campaign')).toBe('completed');
   });
 
   it('fills the calendar with tasks, recurring tasks, events, notes and deadlines', async () => {

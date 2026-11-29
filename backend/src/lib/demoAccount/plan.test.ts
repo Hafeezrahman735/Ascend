@@ -151,8 +151,8 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
 describe('habit streaks', () => {
   const main = planMain(new Date('2026-09-23T17:05:00Z'), CHICAGO);
 
-  it('matches the brief: sketch 12 days, client notes 8 weekdays, done today except the one left open', () => {
-    expect(main.habits.get('sketch')).toMatchObject({ currentStreak: 12, scheduledToday: true });
+  it('matches the brief: AI tool 12 days, client notes 8 weekdays, done today except the one left open', () => {
+    expect(main.habits.get('ai-tool')).toMatchObject({ currentStreak: 12, scheduledToday: true });
     expect(main.habits.get('client-updates')).toMatchObject({ currentStreak: 8, scheduledToday: true });
     for (const h of main.habits.values()) {
       if (h.scheduledToday && !h.pendingToday) expect(h.completedOn[0]).toBe(main.today);
@@ -225,15 +225,15 @@ describe.each(RUNS)('recurring tasks — $label', ({ now, timeZone }) => {
   });
 
   it('counts the streak of the one missed yesterday from today', () => {
-    expect(history('type-study')).toMatchObject({ scheduledToday: true, pendingToday: false, currentStreak: 1 });
+    expect(history('video-challenge')).toMatchObject({ scheduledToday: true, pendingToday: false, currentStreak: 1 });
   });
 
   it('never completes an ended one after its end date, nor today', () => {
-    const spec = HABITS.find((h) => h.key === 'webflow-course')!;
+    const spec = HABITS.find((h) => h.key === 'ai-course')!;
     const end = habitEndDate(spec, main.today)!;
     expect(end < main.today).toBe(true);
-    expect(history('webflow-course').scheduledToday).toBe(false);
-    for (const day of history('webflow-course').completedOn) expect(day <= end).toBe(true);
+    expect(history('ai-course').scheduledToday).toBe(false);
+    for (const day of history('ai-course').completedOn) expect(day <= end).toBe(true);
   });
 
   it('only completes each one on its own days, and never before it started', () => {
@@ -274,12 +274,12 @@ describe('calendar events', () => {
 });
 
 describe('today’s plan, the hero screenshot', () => {
-  it('reads "3h 5m of 4h 15m planned · 25m unplanned" when seeded at 2:30 PM', () => {
-    // 20:30 UTC is 2:30 PM in Chicago in November.
-    const main = planMain(new Date('2026-11-30T20:30:00Z'), CHICAGO);
+  it('reads "3h 5m of 4h 15m planned · 25m unplanned" when seeded at 5:30 PM on Nov 29', () => {
+    // 23:30 UTC is 5:30 PM in Chicago in November: the screenshot session.
+    const main = planMain(new Date('2026-11-29T23:30:00Z'), CHICAGO);
     const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
     expect(main.todayBlocks.map((b) => `${b.task} ${clock(b.startMinutes)}-${clock(b.endMinutes)}`)).toEqual([
-      'nw-pricing 9:00-10:30', 'acme-logo 11:00-12:00', 'fn-checkout 13:30-14:30', 'nw-review 15:30-16:15',
+      'bloom-captions 12:00-13:30', 'acme-edit 14:00-15:00', 'fn-prompts 16:30-17:30', 'bloom-report 19:00-19:45',
     ]);
     const planned = main.todayBlocks.reduce((sum, b) => sum + b.endMinutes - b.startMinutes, 0);
     const today = main.sessions.filter((s) => s.dateKey === main.today);
@@ -289,10 +289,24 @@ describe('today’s plan, the hero screenshot', () => {
     expect(sumMinutes(unplanned)).toBe(25);
   });
 
+  it.each(['23:00', '23:30', '00:15', '01:00', '02:30'])('keeps every check and the last block still ahead when seeded at %s UTC on Nov 29 (5-8:30 PM Chicago)', (utc) => {
+    const day = utc < '12:00' ? '2026-11-30' : '2026-11-29';
+    const now = new Date(`${day}T${utc}:00Z`);
+    const main = planMain(now, CHICAGO);
+    expect(main.today).toBe('2026-11-29');
+    expect(main.todayBlocks).toHaveLength(4);
+    const board = leaderboardOf(main, FRIENDS.map((f) => planFriend(f, now, CHICAGO)));
+    expect(() => checkPlan(main, board)).not.toThrow();
+    // The last block starts at least an hour after the seed runs.
+    const last = main.todayBlocks[3];
+    const nowMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() - 6 * 60 + 1440) % 1440;
+    expect(last.startMinutes - nowMinutes).toBeGreaterThanOrEqual(60);
+  });
+
   it('drops a block still ahead rather than run it past midnight', () => {
     // 11:40 PM in Chicago: the review block would start after midnight.
     const main = planMain(new Date('2026-12-01T05:40:00Z'), CHICAGO);
-    expect(main.todayBlocks.map((b) => b.task)).toEqual(['nw-pricing', 'acme-logo', 'fn-checkout']);
+    expect(main.todayBlocks.map((b) => b.task)).toEqual(['bloom-captions', 'acme-edit', 'fn-prompts']);
   });
 });
 

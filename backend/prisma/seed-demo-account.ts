@@ -46,9 +46,9 @@ async function main(): Promise<void> {
       console.log(`\n  Skipped ${s.skippedRecaps.length} recap(s) that fell on a day already covered — one recap per day, as the app does.`);
     }
     console.log(`\n  Log in as ${s.email} with DEMO_ACCOUNT_PASSWORD.`);
-    console.log('  Today\'s plan slides with the clock: seeded at about 2:30 PM it reads');
+    console.log('  Today\'s plan slides with the clock: seeded at about 5:30 PM it reads');
     console.log('  "3h 5m of 4h 15m planned · 25m unplanned", with the last block still ahead.');
-    console.log('  Take the screenshots before that block starts (about an hour from now).\n');
+    console.log('  Take the screenshots before that block starts (about 90 minutes from now).\n');
   } finally {
     await prisma.$disconnect();
   }

@@ -1,6 +1,6 @@
 /**
- * What the marketing demo account contains: a freelance designer's workday
- * across three clients, and the people around it. Written for the App Store
+ * What the marketing demo account contains: a freelance social media and AI
+ * content manager's workday across three clients, and the people around it. Written for the App Store
  * screenshots, whose audience is freelancers and solo workers juggling
  * several projects.
  *
@@ -32,7 +32,7 @@ export const MAIN_XP = 3400;
 /** A focus block counted as "one session" when a task is estimated in sessions. */
 export const SESSION_MINUTES = 50;
 
-export type GoalKey = 'northwind' | 'acme' | 'fieldnote' | 'portfolio' | 'business' | 'kestrel';
+export type GoalKey = 'bloom' | 'acme' | 'fieldnote' | 'brand' | 'business' | 'kestrel';
 
 export interface GoalSpec {
   key: GoalKey;
@@ -51,29 +51,29 @@ export interface GoalSpec {
 
 /**
  * A freelancer's clients, as goals. One of each shape the Goals lens draws:
- * planned with a deadline, once behind (Northwind), ahead (Acme) and on pace
- * (Fieldnote); planned without a deadline (portfolio); unplanned (the
- * business itself); and finished (Kestrel Coffee). checkPlan pins the three
- * pace states (GOAL_PACE), so a content change that flips one fails the run.
- * The planned hours are tuned to the history: change one, re-run the tests.
+ * planned with a deadline, once behind (Bloom Bakery), ahead (Acme) and on
+ * pace (Fieldnote); planned without a deadline (their own LinkedIn); unplanned
+ * (the business itself); and finished (Kestrel Fitness). checkPlan pins the
+ * three pace states (GOAL_PACE), so a content change that flips one fails the
+ * run. The planned hours are tuned to the history: change one, re-run the tests.
  */
 export const GOALS: GoalSpec[] = [
-  { key: 'northwind', title: 'Northwind website', tag: 'northwind', createdDaysAgo: 24, deadlineInDays: 12, plannedHours: 19 },
-  { key: 'acme', title: 'Acme rebrand', tag: 'acme', createdDaysAgo: 21, deadlineInDays: 18, plannedHours: 19 },
-  { key: 'fieldnote', title: 'Fieldnote app redesign', tag: 'fieldnote', createdDaysAgo: 14, deadlineInDays: 35, plannedHours: 18 },
-  { key: 'portfolio', title: 'Studio portfolio refresh', tag: 'portfolio', createdDaysAgo: 28, plannedHours: 12 },
-  { key: 'business', title: 'Running the studio', tag: 'admin', createdDaysAgo: 88 },
-  { key: 'kestrel', title: 'Kestrel Coffee website', tag: 'kestrel', createdDaysAgo: 80, deadlineInDays: -30, plannedHours: 45, completedDaysAgo: 33 },
+  { key: 'bloom', title: 'Bloom Bakery social media', tag: 'bloom', createdDaysAgo: 24, deadlineInDays: 12, plannedHours: 19 },
+  { key: 'acme', title: 'Acme YouTube channel', tag: 'acme', createdDaysAgo: 21, deadlineInDays: 18, plannedHours: 19 },
+  { key: 'fieldnote', title: 'Fieldnote AI content system', tag: 'fieldnote', createdDaysAgo: 14, deadlineInDays: 35, plannedHours: 18 },
+  { key: 'brand', title: 'Grow my own LinkedIn', tag: 'linkedin', createdDaysAgo: 28, plannedHours: 12 },
+  { key: 'business', title: 'Running the business', tag: 'admin', createdDaysAgo: 88 },
+  { key: 'kestrel', title: 'Kestrel Fitness launch campaign', tag: 'kestrel', createdDaysAgo: 80, deadlineInDays: -30, plannedHours: 45, completedDaysAgo: 33 },
 ];
 
 export type TaskKey =
-  | 'nw-pricing' | 'nw-review' | 'nw-cms' | 'nw-home' | 'nw-wireframes' | 'nw-copy'
-  | 'acme-logo' | 'acme-guidelines' | 'acme-logo-1' | 'acme-moodboard' | 'acme-discovery'
-  | 'fn-checkout' | 'fn-onboarding' | 'fn-audit'
-  | 'pf-case-study' | 'pf-homepage'
+  | 'bloom-captions' | 'bloom-report' | 'bloom-reels' | 'bloom-holiday' | 'bloom-audit' | 'bloom-photos'
+  | 'acme-edit' | 'acme-plan' | 'acme-script' | 'acme-channel' | 'acme-kickoff'
+  | 'fn-prompts' | 'fn-newsletter' | 'fn-map'
+  | 'own-posts' | 'own-portfolio'
   | 'admin' | 'invoices' | 'tax-estimate' | 'acme-proposal'
-  | 'ks-design' | 'ks-build' | 'ks-launch'
-  | 'bd-logo' | 'bd-signage';
+  | 'ks-strategy' | 'ks-content' | 'ks-report'
+  | 'bd-ads' | 'bd-reviews';
 
 export interface TaskSpec {
   key: TaskKey;
@@ -97,79 +97,79 @@ export interface TaskSpec {
 export const TASKS: TaskSpec[] = [
   // Today's plan (TODAY_PLAN). Due Soon holds the ones due in 0-2 days.
   {
-    key: 'nw-pricing', title: 'Build the Northwind pricing page', tag: 'northwind', goal: 'northwind', estSessions: 4, priority: 'high', createdDaysAgo: 3, dueInDays: 0,
-    description: 'Three plans side by side, a monthly/yearly switch, and the FAQ under it. Copy is in the shared doc.',
+    key: 'bloom-captions', title: 'Write next week’s Instagram captions for Bloom Bakery', tag: 'bloom', goal: 'bloom', estSessions: 4, priority: 'high', createdDaysAgo: 3, dueInDays: 0,
+    description: 'Seven posts: two product shots, two behind-the-scenes, one customer repost, one Reel, one offer. Hashtags from the saved set.',
   },
   {
-    key: 'acme-logo', title: 'Acme logo concepts, round 2', tag: 'acme', goal: 'acme', estSessions: 3, priority: 'high', createdDaysAgo: 4, dueInDays: 2,
-    description: 'Push the two directions they liked: the monogram and the wordmark. Three variations each, in black and in colour.',
+    key: 'acme-edit', title: 'Edit Acme’s YouTube video: 5 AI tools for small teams', tag: 'acme', goal: 'acme', estSessions: 3, priority: 'high', createdDaysAgo: 4, dueInDays: 2,
+    description: 'Cut the 40-minute recording to 12. Captions, chapter markers, and a 30-second Short from the best tip.',
   },
   {
-    key: 'fn-checkout', title: 'Fix the Fieldnote checkout on small phones', tag: 'fieldnote', goal: 'fieldnote', estSessions: 3, priority: 'high', createdDaysAgo: 2, dueInDays: 1,
-    description: 'The Pay button falls below the fold on a 5.4-inch screen. Collapse the order summary by default.',
+    key: 'fn-prompts', title: 'Build a ChatGPT prompt library for Fieldnote', tag: 'fieldnote', goal: 'fieldnote', estSessions: 3, priority: 'high', createdDaysAgo: 2, dueInDays: 1,
+    description: 'Prompts for blog outlines, newsletter drafts and social posts in their brand voice, with an example output for each.',
   },
   {
-    key: 'nw-review', title: 'Prep the Northwind client review', tag: 'northwind', goal: 'northwind', estSessions: 1, priority: 'medium', createdDaysAgo: 1, dueInDays: 1,
-    description: 'Walk-through order: homepage, pricing, blog. One question per page to get a decision on.',
+    key: 'bloom-report', title: 'Prep Bloom Bakery’s monthly analytics report', tag: 'bloom', goal: 'bloom', estSessions: 1, priority: 'medium', createdDaysAgo: 1, dueInDays: 1,
+    description: 'Reach, saves and link clicks against last month. Top three posts and what to do more of.',
   },
   // Open, later this week and beyond.
   {
-    key: 'nw-cms', title: 'Connect the Northwind blog to the CMS', tag: 'northwind', goal: 'northwind', estSessions: 4, priority: 'medium', createdDaysAgo: 6, dueInDays: 6,
-    description: 'Posts, authors and categories from the CMS. Static pages stay in the repo.',
+    key: 'bloom-reels', title: 'Film and edit 3 Reels for Bloom Bakery', tag: 'bloom', goal: 'bloom', estSessions: 4, priority: 'medium', createdDaysAgo: 6, dueInDays: 6,
+    description: 'Morning bake, decorating a cake, and the new seasonal menu. Under 20 seconds each, trending audio.',
     slot: { startHour: 10, minutes: 90 },
   },
   {
-    key: 'fn-onboarding', title: 'Redesign the Fieldnote onboarding screens', tag: 'fieldnote', goal: 'fieldnote', estSessions: 6, priority: 'medium', createdDaysAgo: 8, dueInDays: 4,
-    description: 'Three screens down to two. Ask for notifications only after the first note is saved.',
+    key: 'fn-newsletter', title: 'Set up Fieldnote’s AI-assisted newsletter workflow', tag: 'fieldnote', goal: 'fieldnote', estSessions: 6, priority: 'medium', createdDaysAgo: 8, dueInDays: 4,
+    description: 'Draft with AI from the week’s blog posts, edit by hand, schedule in their email tool. One page of instructions for the team.',
     slot: { startHour: 14, minutes: 90 },
   },
   {
-    key: 'acme-guidelines', title: 'Acme brand guidelines PDF', tag: 'acme', goal: 'acme', estSessions: 6, priority: 'medium', createdDaysAgo: 5, dueInDays: 10,
-    description: 'Logo use, colour, type, and a page of do and don’t examples. Twelve pages at most.',
+    key: 'acme-plan', title: 'Plan Acme’s next month of videos', tag: 'acme', goal: 'acme', estSessions: 6, priority: 'medium', createdDaysAgo: 5, dueInDays: 10,
+    description: 'Four long videos and eight Shorts. Titles, hooks and thumbnail ideas, based on what the first videos did.',
     slot: { startHour: 9, minutes: 120 },
   },
   {
     key: 'invoices', title: 'Send this month’s invoices', tag: 'admin', goal: 'business', estSessions: 1, priority: 'high', createdDaysAgo: 2, dueInDays: 3,
-    description: 'Northwind milestone 2, Acme deposit, Fieldnote hours. Net 14.',
+    description: 'Bloom monthly retainer, Acme video edits, Fieldnote setup hours. Net 14.',
     slot: { startHour: 16, minutes: 30 },
   },
   {
-    key: 'pf-case-study', title: 'Write the Kestrel Coffee case study', tag: 'portfolio', goal: 'portfolio', estSessions: 4, priority: 'low', createdDaysAgo: 25,
-    description: 'The brief, two rejected directions, the final site, and the numbers after launch.',
+    key: 'own-posts', title: 'Write 3 LinkedIn posts about client results', tag: 'linkedin', goal: 'brand', estSessions: 4, priority: 'low', createdDaysAgo: 25,
+    description: 'The Kestrel launch numbers, how AI halved Fieldnote’s drafting time, and one lesson from a bad month.',
   },
   {
-    key: 'pf-homepage', title: 'Refresh the portfolio homepage', tag: 'portfolio', goal: 'portfolio', estSessions: 3, priority: 'low', createdDaysAgo: 28,
-    description: 'Lead with three projects, not ten. Add the Acme work once it is public.',
+    key: 'own-portfolio', title: 'Add the Kestrel campaign to my portfolio', tag: 'linkedin', goal: 'brand', estSessions: 3, priority: 'low', createdDaysAgo: 28,
+    description: 'Before and after, the posts that worked, and the follower growth.',
   },
   // The odd jobs every freelancer has. Today's unplanned session is on it.
   {
     key: 'admin', title: 'Email & admin', tag: 'admin', goal: 'business', estSessions: 24, priority: 'medium', createdDaysAgo: 85,
-    description: 'Inbox, quotes, scheduling, receipts.',
+    description: 'Inbox, client DMs, quotes, scheduling, receipts.',
   },
   // Recently finished, so there is history behind the completion rate.
   {
-    key: 'nw-home', title: 'Northwind homepage design and build', tag: 'northwind', goal: 'northwind', estSessions: 10, priority: 'high', createdDaysAgo: 20, dueInDays: -7, completedDaysAgo: 8,
-    description: 'Hero, three feature rows, testimonials, footer. Signed off on the second review.',
+    key: 'bloom-holiday', title: 'Plan Bloom Bakery’s holiday content calendar', tag: 'bloom', goal: 'bloom', estSessions: 10, priority: 'high', createdDaysAgo: 20, dueInDays: -7, completedDaysAgo: 8,
+    description: 'Six weeks of posts around the holiday menu and pre-orders. Approved on the second round.',
   },
   {
-    key: 'nw-wireframes', title: 'Wireframes for all 8 Northwind pages', tag: 'northwind', goal: 'northwind', estSessions: 6, priority: 'high', createdDaysAgo: 24, dueInDays: -15, completedDaysAgo: 16,
+    key: 'bloom-audit', title: 'Audit Bloom Bakery’s Instagram and TikTok', tag: 'bloom', goal: 'bloom', estSessions: 6, priority: 'high', createdDaysAgo: 24, dueInDays: -15, completedDaysAgo: 16,
   },
   {
-    key: 'nw-copy', title: 'Collect page copy from Northwind', tag: 'northwind', goal: 'northwind', estSessions: 1, priority: 'medium', createdDaysAgo: 23, dueInDays: -18, completedDaysAgo: 19,
+    key: 'bloom-photos', title: 'Collect brand photos and logins from Bloom', tag: 'bloom', goal: 'bloom', estSessions: 1, priority: 'medium', createdDaysAgo: 23, dueInDays: -18, completedDaysAgo: 19,
   },
   {
-    key: 'acme-logo-1', title: 'Acme logo concepts, round 1', tag: 'acme', goal: 'acme', estSessions: 6, priority: 'high', createdDaysAgo: 15, dueInDays: -5, completedDaysAgo: 6,
-    description: 'Six directions, one page each. They picked two.',
+    key: 'acme-script', title: 'Write the script for Acme’s first video', tag: 'acme', goal: 'acme', estSessions: 6, priority: 'high', createdDaysAgo: 15, dueInDays: -5, completedDaysAgo: 6,
+    description: 'Hook in the first 10 seconds, three sections, one call to action.',
   },
   {
-    key: 'acme-moodboard', title: 'Acme moodboards and type pairings', tag: 'acme', goal: 'acme', estSessions: 5, priority: 'medium', createdDaysAgo: 19, dueInDays: -11, completedDaysAgo: 12,
+    key: 'acme-channel', title: 'Set up Acme’s channel art and descriptions', tag: 'acme', goal: 'acme', estSessions: 5, priority: 'medium', createdDaysAgo: 19, dueInDays: -11, completedDaysAgo: 12,
   },
   {
-    key: 'acme-discovery', title: 'Acme discovery workshop and brief', tag: 'acme', goal: 'acme', estSessions: 4, priority: 'high', createdDaysAgo: 21, dueInDays: -16, completedDaysAgo: 17,
+    key: 'acme-kickoff', title: 'Acme kickoff call and content plan', tag: 'acme', goal: 'acme', estSessions: 4, priority: 'high', createdDaysAgo: 21, dueInDays: -16, completedDaysAgo: 17,
   },
   {
-    key: 'fn-audit', title: 'UX audit of the current Fieldnote app', tag: 'fieldnote', goal: 'fieldnote', estSessions: 4, priority: 'high', createdDaysAgo: 14, dueInDays: -9, completedDaysAgo: 9,
-    description: 'Twenty-one issues, ranked. The checkout and onboarding fixes come first.',
+    key: 'fn-map', title: 'Map Fieldnote’s content process and where AI fits', tag: 'fieldnote', goal: 'fieldnote', estSessions: 4, priority: 'high', createdDaysAgo: 14, dueInDays: -9, completedDaysAgo: 9,
+    description: 'Eleven steps from idea to published. AI helps with four of them; people keep the rest.',
   },
   {
     key: 'acme-proposal', title: 'Proposal and quote for Acme', tag: 'admin', estSessions: 3, priority: 'high', createdDaysAgo: 30, dueInDays: -24, completedDaysAgo: 25,
@@ -180,24 +180,24 @@ export const TASKS: TaskSpec[] = [
   // The two months before: earlier clients. They carry the older history
   // behind the Activity lens and the climb charts.
   {
-    key: 'ks-design', title: 'Kestrel Coffee site design', tag: 'kestrel', goal: 'kestrel', estSessions: 24, priority: 'high', createdDaysAgo: 80, dueInDays: -55, completedDaysAgo: 55,
-    description: 'Menu, locations, the story page, and online ordering for pickup.',
+    key: 'ks-strategy', title: 'Kestrel Fitness launch campaign strategy', tag: 'kestrel', goal: 'kestrel', estSessions: 24, priority: 'high', createdDaysAgo: 80, dueInDays: -55, completedDaysAgo: 55,
+    description: 'Audience, channels, a four-week posting plan, and a small ads budget for opening week.',
   },
   {
-    key: 'ks-build', title: 'Kestrel Coffee site build', tag: 'kestrel', goal: 'kestrel', estSessions: 28, priority: 'high', createdDaysAgo: 60, dueInDays: -35, completedDaysAgo: 36,
+    key: 'ks-content', title: 'Create the Kestrel launch posts and ads', tag: 'kestrel', goal: 'kestrel', estSessions: 28, priority: 'high', createdDaysAgo: 60, dueInDays: -35, completedDaysAgo: 36,
   },
   {
-    key: 'ks-launch', title: 'Kestrel launch-week fixes', tag: 'kestrel', goal: 'kestrel', estSessions: 4, priority: 'medium', createdDaysAgo: 40, dueInDays: -31, completedDaysAgo: 33,
+    key: 'ks-report', title: 'Kestrel launch results report', tag: 'kestrel', goal: 'kestrel', estSessions: 4, priority: 'medium', createdDaysAgo: 40, dueInDays: -31, completedDaysAgo: 33,
   },
   {
-    key: 'bd-logo', title: 'Brightside Dental logo', tag: 'brightside', estSessions: 12, priority: 'medium', createdDaysAgo: 88, dueInDays: -70, completedDaysAgo: 70,
+    key: 'bd-ads', title: 'Run Facebook ads for Brightside Dental', tag: 'brightside', estSessions: 12, priority: 'medium', createdDaysAgo: 88, dueInDays: -70, completedDaysAgo: 70,
   },
   {
-    key: 'bd-signage', title: 'Brightside Dental signage and cards', tag: 'brightside', estSessions: 8, priority: 'low', createdDaysAgo: 72, dueInDays: -60, completedDaysAgo: 62,
+    key: 'bd-reviews', title: 'Brightside Dental Google reviews campaign', tag: 'brightside', estSessions: 8, priority: 'low', createdDaysAgo: 72, dueInDays: -60, completedDaysAgo: 62,
   },
 ];
 
-export type HabitKey = 'sketch' | 'client-updates' | 'share-work' | 'plan-tomorrow' | 'type-study' | 'weekly-review' | 'webflow-course';
+export type HabitKey = 'ai-tool' | 'client-updates' | 'own-post' | 'plan-tomorrow' | 'video-challenge' | 'weekly-review' | 'ai-course';
 
 export interface HabitSpec {
   key: HabitKey;
@@ -233,19 +233,19 @@ export interface HabitSpec {
  */
 export const HABITS: HabitSpec[] = [
   // Daily: 12 in a row, broken by the day the overall streak broke.
-  { key: 'sketch', title: '20-minute sketch', tag: 'practice', goal: 'portfolio', days: [], minutes: 20, startedDaysAgo: 28, missedOccurrences: [12, 18] },
+  { key: 'ai-tool', title: 'Try one new AI tool for 20 minutes', tag: 'learning', goal: 'brand', days: [], minutes: 20, startedDaysAgo: 28, missedOccurrences: [12, 18] },
   // Weekdays: 8 in a row.
-  { key: 'client-updates', title: 'Send clients a progress note', tag: 'admin', goal: 'business', days: ['mon', 'tue', 'wed', 'thu', 'fri'], minutes: 15, startedDaysAgo: 28, missedOccurrences: [8, 13] },
+  { key: 'client-updates', title: 'Send clients a progress update', tag: 'admin', goal: 'business', days: ['mon', 'tue', 'wed', 'thu', 'fri'], minutes: 15, startedDaysAgo: 28, missedOccurrences: [8, 13] },
   // Three times a week.
-  { key: 'share-work', title: 'Share one piece of work online', tag: 'portfolio', goal: 'portfolio', days: ['mon', 'wed', 'fri'], minutes: 20, startedDaysAgo: 28, missedOccurrences: [5] },
+  { key: 'own-post', title: 'Post on my own LinkedIn', tag: 'linkedin', goal: 'brand', days: ['mon', 'wed', 'fri'], minutes: 20, startedDaysAgo: 28, missedOccurrences: [5] },
   // Daily, still to do today: the one recurring task to tick off on the phone.
   { key: 'plan-tomorrow', title: 'Plan tomorrow’s work blocks', tag: 'planning', days: [], minutes: 10, startedDaysAgo: 21, pendingToday: true, missedOccurrences: [3, 9] },
   // 30 days in all, 10 still to go. Missed yesterday, so its streak is 1.
-  { key: 'type-study', title: '30-day type study', tag: 'practice', goal: 'portfolio', days: [], minutes: 20, startedDaysAgo: 20, endInDays: 10, missedOccurrences: [1, 11] },
+  { key: 'video-challenge', title: '30-day short-video challenge', tag: 'learning', goal: 'brand', days: [], minutes: 20, startedDaysAgo: 20, endInDays: 10, missedOccurrences: [1, 11] },
   // Sundays only.
   { key: 'weekly-review', title: 'Weekly review', tag: 'planning', days: ['sun'], minutes: 30, startedDaysAgo: 84, missedOccurrences: [4] },
   // Ended six days ago.
-  { key: 'webflow-course', title: 'Webflow course, one lesson', tag: 'learning', days: ['mon', 'tue', 'wed', 'thu', 'fri'], minutes: 30, startedDaysAgo: 45, endInDays: -6, missedOccurrences: [2, 9] },
+  { key: 'ai-course', title: 'AI automation course, one lesson', tag: 'learning', days: ['mon', 'tue', 'wed', 'thu', 'fri'], minutes: 30, startedDaysAgo: 45, endInDays: -6, missedOccurrences: [2, 9] },
 ];
 
 /**
@@ -277,48 +277,48 @@ export type ClockTime = [number, number];
  * in the first three, and one session nobody planned (email). The Day view and
  * Today read "3h 5m of 4h 15m planned · 25m unplanned".
  *
- * The times are a template for a seed run at about 2:30 PM. Run at another
- * time, the whole day slides with the clock (in 15-minute steps) so the last
- * session still ended about half an hour ago and the last block is still
- * ahead. See planMain.
+ * The times are a template for a seed run at about 5:30 PM, when the founder
+ * takes the screenshots; the last block, at 7 PM, is still ahead. Run at
+ * another time, the whole day slides with the clock (in 15-minute steps) so
+ * the last session still ended about half an hour ago. See layOutToday.
  */
 export const TODAY_PLAN: {
   blocks: { task: TaskKey; start: ClockTime; minutes: number }[];
   sessions: { strand: Strand; start: ClockTime; minutes: number }[];
 } = {
   blocks: [
-    { task: 'nw-pricing', start: [9, 0], minutes: 90 },
-    { task: 'acme-logo', start: [11, 0], minutes: 60 },
-    { task: 'fn-checkout', start: [13, 30], minutes: 60 },
+    { task: 'bloom-captions', start: [12, 0], minutes: 90 },
+    { task: 'acme-edit', start: [14, 0], minutes: 60 },
+    { task: 'fn-prompts', start: [16, 30], minutes: 60 },
     // Still ahead: the plan is not done yet.
-    { task: 'nw-review', start: [15, 30], minutes: 45 },
+    { task: 'bloom-report', start: [19, 0], minutes: 45 },
   ],
   sessions: [
-    { strand: { kind: 'task', key: 'nw-pricing' }, start: [9, 5], minutes: 50 },
-    { strand: { kind: 'task', key: 'nw-pricing' }, start: [10, 5], minutes: 25 },
-    { strand: { kind: 'task', key: 'acme-logo' }, start: [11, 0], minutes: 50 },
-    { strand: { kind: 'task', key: 'admin' }, start: [12, 5], minutes: 25 },
-    { strand: { kind: 'task', key: 'fn-checkout' }, start: [13, 30], minutes: 35 },
+    { strand: { kind: 'task', key: 'bloom-captions' }, start: [12, 5], minutes: 50 },
+    { strand: { kind: 'task', key: 'bloom-captions' }, start: [13, 5], minutes: 25 },
+    { strand: { kind: 'task', key: 'acme-edit' }, start: [14, 0], minutes: 50 },
+    { strand: { kind: 'task', key: 'admin' }, start: [15, 5], minutes: 25 },
+    { strand: { kind: 'task', key: 'fn-prompts' }, start: [16, 30], minutes: 35 },
   ],
 };
 
 /**
  * Past days whose blocks are chosen rather than generated, because a post
- * describes them. Yesterday is the "two clients and an empty inbox" recap.
+ * describes them. Yesterday is the "three clients and an empty inbox" recap.
  * Only tasks and habits that run every day belong here: a weekday habit's
  * block would land on a Saturday whenever the seed is re-run on one.
  */
 export const FIXED_DAYS: Record<number, FixedBlock[]> = {
   1: [
-    { strand: { kind: 'task', key: 'nw-pricing' }, minutes: 50 },
-    { strand: { kind: 'task', key: 'acme-logo' }, minutes: 50 },
+    { strand: { kind: 'task', key: 'bloom-captions' }, minutes: 50 },
+    { strand: { kind: 'task', key: 'acme-edit' }, minutes: 50 },
     { strand: { kind: 'task', key: 'admin' }, minutes: 30 },
-    { strand: { kind: 'task', key: 'fn-checkout' }, minutes: 45 },
+    { strand: { kind: 'task', key: 'fn-prompts' }, minutes: 45 },
   ],
 };
 
 /** Tasks a generated block may never land on: their history is fixed above. */
-export const FIXED_ONLY_TASKS: TaskKey[] = ['nw-pricing', 'acme-logo', 'fn-checkout', 'nw-review'];
+export const FIXED_ONLY_TASKS: TaskKey[] = ['bloom-captions', 'acme-edit', 'fn-prompts', 'bloom-report'];
 
 /**
  * Notes carry no title, so a checklist is a run of to-dos rather than one
@@ -335,27 +335,27 @@ export interface NoteSpec {
 export const NOTES: NoteSpec[] = [
   {
     content: [
-      'Northwind review: what to get a decision on',
-      '• Pricing: show yearly prices by default, or monthly?',
-      '• Blog: launch with 3 posts or wait for 6?',
-      '• Homepage: keep the customer logos row?',
+      'Bloom report: what to show them',
+      '• Reels reach is up, carousel saves are down',
+      '• The cake decorating Reel was the best post of the month',
+      '• Ask: can we post the pre-order link in Stories every Friday?',
     ].join('\n'),
     isTodo: false,
     isCompleted: false,
   },
-  { content: 'Acme: export round 2 as one PDF', isTodo: true, isCompleted: false },
-  { content: 'Fieldnote: test checkout on the small iPhone', isTodo: true, isCompleted: true },
+  { content: 'Acme: export the Short in 9:16 as well', isTodo: true, isCompleted: false },
+  { content: 'Fieldnote: test every prompt against last month’s blog posts', isTodo: true, isCompleted: true },
   { content: 'Reply to the Kestrel referral', isTodo: true, isCompleted: true },
   // Spread over the calendar, past and ahead, plus two with no day.
-  { content: 'Retro: quoting Northwind by the page was a mistake. Quote by milestone next time.', isTodo: false, isCompleted: false, dayOffset: -5 },
-  { content: 'Renew the font licence for Acme', isTodo: true, isCompleted: true, dayOffset: -3 },
-  { content: 'Ask Fieldnote for analytics access before the onboarding work', isTodo: true, isCompleted: true, dayOffset: -1 },
+  { content: 'Retro: unlimited revisions for Bloom was a mistake. Two rounds per month from now on.', isTodo: false, isCompleted: false, dayOffset: -5 },
+  { content: 'Renew the scheduling tool subscription', isTodo: true, isCompleted: true, dayOffset: -3 },
+  { content: 'Ask Acme for access to YouTube Studio analytics', isTodo: true, isCompleted: true, dayOffset: -1 },
   { content: 'Book the co-working desk for next week', isTodo: true, isCompleted: false, dayOffset: 2 },
-  { content: 'Northwind milestone 3 invoice goes out when the blog ships', isTodo: false, isCompleted: false, dayOffset: 6 },
-  { content: 'Pack the drawing tablet for the Acme workshop', isTodo: true, isCompleted: false, dayOffset: 8 },
-  { content: 'Rate review: raise the day rate for new clients from January', isTodo: false, isCompleted: false, dayOffset: 12 },
-  { content: 'Portfolio ideas: a page per client, with the before and after', isTodo: false, isCompleted: false, dayOffset: null },
-  { content: 'Cancel the unused stock photo subscription', isTodo: true, isCompleted: false, dayOffset: null },
+  { content: 'Bloom invoice goes out with the monthly report', isTodo: false, isCompleted: false, dayOffset: 6 },
+  { content: 'Charge the camera and mic for the Acme shoot', isTodo: true, isCompleted: false, dayOffset: 8 },
+  { content: 'Rate review: raise the monthly retainer for new clients from January', isTodo: false, isCompleted: false, dayOffset: 12 },
+  { content: 'Content ideas: a weekly “AI tool I tried” post on my own LinkedIn', isTodo: false, isCompleted: false, dayOffset: null },
+  { content: 'Cancel the unused stock video subscription', isTodo: true, isCompleted: false, dayOffset: null },
 ];
 
 export interface EventSpec {
@@ -374,18 +374,18 @@ export const WEEKLY_EVENTS: { title: string; days: string[]; at: { start: [numbe
 /** Nothing timed today: today's times slide with the clock (TODAY_PLAN), and
  *  a fixed meeting could land on top of a focus block. */
 export const EVENTS: EventSpec[] = [
-  { title: 'Acme discovery workshop', dayOffset: -17, at: { start: [10, 0], minutes: 180 } },
-  { title: 'Fieldnote kickoff call', dayOffset: -14, at: { start: [15, 0], minutes: 45 } },
+  { title: 'Acme kickoff call', dayOffset: -17, at: { start: [10, 0], minutes: 90 } },
+  { title: 'Fieldnote discovery call', dayOffset: -14, at: { start: [15, 0], minutes: 45 } },
   { title: 'Dentist', dayOffset: -9, at: { start: [9, 0], minutes: 45 } },
-  { title: 'Acme round 1 presentation', dayOffset: -6, at: { start: [11, 0], minutes: 60 } },
+  { title: 'Acme first video review', dayOffset: -6, at: { start: [11, 0], minutes: 60 } },
   { title: 'Coffee with Priya', dayOffset: -3, at: { start: [15, 0], minutes: 60 } },
-  { title: 'Northwind review', dayOffset: 1, at: { start: [11, 0], minutes: 60 } },
+  { title: 'Bloom Bakery monthly call', dayOffset: 1, at: { start: [11, 0], minutes: 45 } },
   { title: 'Acme feedback call', dayOffset: 3, at: { start: [14, 0], minutes: 30 } },
   { title: 'Invoices due out', dayOffset: 3 },
   { title: 'Intro call: new lead from Kestrel', dayOffset: 5, at: { start: [16, 0], minutes: 30 } },
-  { title: 'Acme in-person workshop', dayOffset: 9, at: { start: [10, 0], minutes: 240 } },
-  { title: 'Design meetup', dayOffset: 10, at: { start: [18, 30], minutes: 120 } },
-  { title: 'Northwind launch', dayOffset: 12 },
+  { title: 'Acme video shoot', dayOffset: 9, at: { start: [10, 0], minutes: 240 } },
+  { title: 'Creators meetup', dayOffset: 10, at: { start: [18, 30], minutes: 120 } },
+  { title: 'Bloom holiday menu launch', dayOffset: 12 },
   { title: 'Mom’s birthday', dayOffset: 14 },
   { title: 'Dentist follow-up', dayOffset: 15, at: { start: [8, 30], minutes: 30 } },
   { title: 'Quarterly planning', dayOffset: 25, at: { start: [10, 0], minutes: 120 } },
@@ -483,7 +483,7 @@ export const FRIENDS: FriendSpec[] = [
 
 /** The main account's own recaps. Their numbers come from the day's sessions. */
 export const MAIN_RECAPS: { daysAgo: 0 | 1; minutesAfterLastSession: number; caption: string }[] = [
-  { daysAgo: 0, minutesAfterLastSession: 20, caption: 'Northwind pricing page is up for review. Acme round 2 is next.' },
+  { daysAgo: 0, minutesAfterLastSession: 20, caption: 'A week of Bloom captions done, and the Acme video is cut to 12 minutes.' },
   { daysAgo: 1, minutesAfterLastSession: 15, caption: 'Three clients, one admin block, and the inbox is empty. Good day.' },
 ];
 
@@ -497,7 +497,7 @@ export const GROUP = {
   members: ['priya_codes', 'marcus.builds', 'jordan_ml', 'elena_designs'],
   posts: [
     { author: 'marcus.builds', minutesAgo: 300, caption: 'Widget extension builds again. Two evenings on a provisioning profile.' },
-    { author: MAIN_USERNAME, minutesAgo: 150, caption: 'Acme logo round 2 goes out Friday. Blocking mornings for it has helped a lot.' },
+    { author: MAIN_USERNAME, minutesAgo: 150, caption: 'Acme’s first video passed 1,000 views. Blocking afternoons for editing has helped a lot.' },
   ],
 };
 
