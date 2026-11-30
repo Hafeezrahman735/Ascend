@@ -1,5 +1,5 @@
 /**
- * Seeds the marketing demo account (jon_snow) and the seven people around
+ * Seeds the marketing demo account (jon_rivera) and the seven people around
  * it, for App Store and launch screenshots. STAGING ONLY.
  *
  * Re-running wipes and rebuilds everything, with every date relative to now,

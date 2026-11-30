@@ -20,10 +20,10 @@ export const DEMO_EMAIL_DOMAIN = '@ascend.invalid';
 /** The main account's name on screen. The teardown finds it by this name AND
  *  the login email together, never the name alone, so a real person who picks
  *  the same name is never touched. */
-export const MAIN_USERNAME = 'jon_snow';
+export const MAIN_USERNAME = 'jon_rivera';
 /** Names the main account went by before. A re-run removes those too, on the
  *  same email only, so renaming it leaves nothing behind. */
-export const PREVIOUS_MAIN_USERNAMES = ['test_user_1'];
+export const PREVIOUS_MAIN_USERNAMES = ['test_user_1', 'jon_snow'];
 export const MAIN_AVATAR = '🎨';
 
 /**
