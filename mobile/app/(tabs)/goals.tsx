@@ -910,8 +910,8 @@ export default function YouScreen() {
           onFollowingPress={() => { setShowFollowing(true); social.fetchFollowing(); }}
         />
         <StreakSection streakState={{ ...streakState, ...serverDerivedStreak }} reduceMotion={reduceMotion} />
-        <RankSection xp={xp} currentRank={currentRank} />
         <CommunityCard />
+        <RankSection xp={xp} currentRank={currentRank} />
 
         <AchievementsRow />
 
