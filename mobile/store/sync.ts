@@ -69,11 +69,18 @@ async function appendSessionToHistory(record: SessionRecord): Promise<void> {
   }
 }
 
+// The latest local append still being written. Reads wait for it, so a screen
+// that reloads the moment a session ends already sees that session.
+let pendingAppend: Promise<void> = Promise.resolve();
+
 export function recordCompletedSession(record: SessionRecord): void {
-  appendSessionToHistory(record).catch((err) => console.warn('[sync] recordCompletedSession append failed:', err));
+  pendingAppend = pendingAppend
+    .then(() => appendSessionToHistory(record))
+    .catch((err) => console.warn('[sync] recordCompletedSession append failed:', err));
 }
 
 export async function getSessionHistory(): Promise<SessionRecord[]> {
+  await pendingAppend;
   if (historyCache) return historyCache;
   try {
     const raw = await AsyncStorage.getItem(SESSION_HISTORY_KEY);

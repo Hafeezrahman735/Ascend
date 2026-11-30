@@ -23,7 +23,7 @@ import {
   type FriendPlan, type LeaderboardRow, type MainPlan,
 } from './plan';
 import {
-  DEMO_EMAIL_DOMAIN, FRIENDS, GOALS, GROUP, HABITS, MAIN_AVATAR, MAIN_RECAPS, MAIN_USERNAME,
+  DEMO_EMAIL_DOMAIN, FRIENDS, GOALS, GROUP, HABITS, MAIN_AVATAR, MAIN_RECAPS, MAIN_USERNAME, PREVIOUS_MAIN_USERNAMES,
   MAIN_XP, NOTES, REACTION_EMOJIS, SESSION_MINUTES, TASKS,
   type GoalKey, type HabitKey, type TaskKey,
 } from './content';
@@ -71,22 +71,32 @@ export function friendEmail(username: string): string {
 
 // ── Teardown ────────────────────────────────────────────────────────────────
 
+const MAIN_USERNAMES = [MAIN_USERNAME, ...PREVIOUS_MAIN_USERNAMES];
+
 /**
  * Which accounts belong to the seed: the friends, by their reserved email
- * domain, and the main account by its username. The main account's email is
- * whatever is easy to type on a phone, so it cannot carry the tag itself; the
- * username can, because the seed is what creates it.
+ * domain, and the main account by its login email AND one of the names the
+ * seed gives it. The main account's email is whatever is easy to type on a
+ * phone, so it cannot carry the tag itself, and a name alone is not enough
+ * either: matching on the name only would delete a real person who chose it.
  */
-const DEMO_ACCOUNTS = { OR: [{ email: { endsWith: DEMO_EMAIL_DOMAIN } }, { username: MAIN_USERNAME }] };
+function demoAccounts(mainEmail: string) {
+  return {
+    OR: [
+      { email: { endsWith: DEMO_EMAIL_DOMAIN } },
+      { email: mainEmail.toLowerCase(), username: { in: MAIN_USERNAMES } },
+    ],
+  };
+}
 
 /**
  * Removes every demo account and everything they own. Mirrors
  * DELETE /auth/account: the two tables without foreign keys are cleared by
  * hand, and the rest cascades from the User relations.
  */
-export async function removeDemoAccounts(tx: Tx): Promise<string[]> {
+export async function removeDemoAccounts(tx: Tx, mainEmail: string): Promise<string[]> {
   const users = await tx.user.findMany({
-    where: DEMO_ACCOUNTS,
+    where: demoAccounts(mainEmail),
     select: { id: true, username: true },
   });
   if (users.length === 0) return [];
@@ -122,8 +132,8 @@ export async function removeDemoAccounts(tx: Tx): Promise<string[]> {
   return users.map((u) => u.username);
 }
 
-export async function teardownDemoAccount(prisma: PrismaClient): Promise<string[]> {
-  return prisma.$transaction((tx) => removeDemoAccounts(tx), { timeout: 60_000 });
+export async function teardownDemoAccount(prisma: PrismaClient, mainEmail: string): Promise<string[]> {
+  return prisma.$transaction((tx) => removeDemoAccounts(tx, mainEmail), { timeout: 60_000 });
 }
 
 // ── Seed ────────────────────────────────────────────────────────────────────
@@ -142,8 +152,13 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
   // someone. Refuse before the teardown runs, rather than fail on the unique
   // constraint after it — the rollback would cover it, but the message would not.
   const owner = await prisma.user.findUnique({ where: { email: email.toLowerCase() }, select: { username: true } });
-  if (owner && owner.username !== MAIN_USERNAME) {
+  if (owner && !MAIN_USERNAMES.includes(owner.username)) {
     throw new Error(`${email} already belongs to "${owner.username}", which is not the demo account. Pick another email.`);
+  }
+  // The same check for the name: someone else may already go by it.
+  const nameTaken = await prisma.user.findUnique({ where: { username: MAIN_USERNAME }, select: { email: true } });
+  if (nameTaken && nameTaken.email !== email.toLowerCase()) {
+    throw new Error(`The username "${MAIN_USERNAME}" already belongs to another account. Change MAIN_USERNAME in content.ts.`);
   }
 
   // ── Plan everything before touching the database ─────────────────────────
@@ -165,7 +180,7 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
   const catalogue = await prisma.achievement.findMany({ select: { id: true, key: true, category: true, threshold: true, title: true } });
 
   return prisma.$transaction(async (tx) => {
-    await removeDemoAccounts(tx);
+    await removeDemoAccounts(tx, email);
 
     const accountFields = {
       privacySetting: 'public' as const,
@@ -236,10 +251,14 @@ export async function seedDemoAccount(prisma: PrismaClient, options: SeedOptions
     for (const t of TASKS) {
       const stats = statsFor((s) => s.strand.kind === 'task' && s.strand.key === t.key);
       const goal = t.goal ? goalIds.get(t.goal) ?? null : null;
-      // Ticked off just after the last block on it.
+      // Ticked off just after the last block on it. Today's sessions are
+      // TODAY_PLAN's alone, so a task finished today was worked on earlier
+      // and is ticked off at noon.
       const completedAt = t.completedDaysAgo === undefined
         ? null
-        : new Date((stats.last ?? noonOf(t.completedDaysAgo)).getTime() + 5 * MINUTE_MS);
+        : t.completedDaysAgo === 0
+          ? noonOf(0)
+          : new Date((stats.last ?? noonOf(t.completedDaysAgo)).getTime() + 5 * MINUTE_MS);
       if (completedAt) taskCompletions.push(completedAt);
 
       const row = await tx.task.create({

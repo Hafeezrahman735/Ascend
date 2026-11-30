@@ -41,14 +41,6 @@ export function isToday(ts: number): boolean {
   const d = new Date(ts); const n = new Date();
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
 }
-export function isThisWeek(ts: number): boolean {
-  const d = new Date(ts); const mon = getMonday(new Date()); const next = new Date(mon); next.setDate(next.getDate() + 7);
-  return d >= mon && d < next;
-}
-export function isThisMonth(ts: number): boolean {
-  const d = new Date(ts); const n = new Date();
-  return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
-}
 export function formatSeconds(seconds: number): string {
   const h = Math.floor(seconds / 3600); const m = Math.round((seconds % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`; return `${m}m`;
@@ -181,15 +173,7 @@ export function startOfThisWeekMs(): number {
 export function startOfWeekNMs(n: number): number { return startOfThisWeekMs() - n * 7 * 86_400_000; }
 
 export function getLastWeekCompletionRate(tasks: Task[]): number | null {
-  const thisStart = startOfThisWeekMs(); const lastStart = startOfWeekNMs(1);
-  const active = tasks.filter((t) => !t.isArchived);
-  const planned = active.filter((t) => { const ts = new Date(t.createdAt).getTime(); return ts >= lastStart && ts < thisStart; });
-  if (planned.length === 0) return null;
-  const done = active.filter((t) => {
-    if (!t.isCompleted || !t.completedAt) return false;
-    const ts = new Date(t.completedAt).getTime(); return ts >= lastStart && ts < thisStart;
-  });
-  return Math.round((done.length / planned.length) * 100);
+  return completionRateBetween(tasks, startOfWeekNMs(1), startOfThisWeekMs());
 }
 
 // diffCalendarDaysTasks lived here. It parsed Task.dueDate as an instant and then
@@ -237,27 +221,83 @@ export function formatPeakWindow(hour: number): string {
 }
 
 // ─── Completion rate ──────────────────────────────────────────────────────────
-// "Planned" = created in the period; "Completed" = completedAt in the period.
-// Returns null (→ "—") when no tasks were planned; 0 when planned > 0 but none done.
+/**
+ * Of the tasks open at some point in [start, end), the share finished in it.
+ *
+ * A task is open in the period when it existed before the period ended and was
+ * not already finished before it began. The old rule divided "finished in the
+ * period" by "CREATED in the period", so finishing last week's tasks pushed the
+ * rate past 100% (one account read 343%, and the week-on-week line said
+ * "-243% this week"). Finished tasks are always a subset of open ones here, so
+ * the rate stays between 0 and 100.
+ *
+ * Returns null (shown as "—") when nothing was open; 0 when nothing got done.
+ */
+export function completionRateBetween(tasks: Task[], start: number, end: number): number | null {
+  const open = tasks.filter((t) => {
+    if (t.isArchived) return false;
+    if (new Date(t.createdAt).getTime() >= end) return false;
+    if (!t.isCompleted) return true;
+    if (!t.completedAt) return false;
+    return new Date(t.completedAt).getTime() >= start;
+  });
+  if (open.length === 0) return null;
+  const done = open.filter((t) => t.isCompleted && new Date(t.completedAt!).getTime() < end);
+  return Math.round((done.length / open.length) * 100);
+}
+
+function periodBounds(period: string): [number, number] {
+  const now = new Date();
+  if (period === 'today') {
+    const start = new Date(now); start.setHours(0, 0, 0, 0);
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    return [start.getTime(), end.getTime()];
+  }
+  if (period === 'week') {
+    const start = getMonday(now);
+    const end = new Date(start); end.setDate(end.getDate() + 7);
+    return [start.getTime(), end.getTime()];
+  }
+  if (period === 'month') {
+    return [
+      new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
+      new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime(),
+    ];
+  }
+  return [-Infinity, Infinity];
+}
+
+/**
+ * Today's focus sessions and their total seconds. Today's pills and the Focus
+ * screen's cards both read this, so the two screens quote the same numbers.
+ */
+export function focusToday(
+  history: { type: 'focus' | 'break'; completedAt: number; durationSeconds: number }[],
+): { sessions: number; seconds: number } {
+  let sessions = 0;
+  let seconds = 0;
+  for (const s of history) {
+    if (s.type !== 'focus' || !isToday(s.completedAt)) continue;
+    sessions += 1;
+    seconds += s.durationSeconds;
+  }
+  return { sessions, seconds };
+}
+
+/**
+ * The denominator of Today's "Tasks done": tasks still open plus tasks finished
+ * today. Finished tasks are never archived, so counting every unarchived task
+ * grew this number forever and made a short list look mostly undone.
+ */
+export function todaysTaskCount(tasks: Task[]): number {
+  return tasks.filter((t) =>
+    !t.isArchived && (!t.isCompleted || (t.completedAt != null && isToday(new Date(t.completedAt).getTime()))),
+  ).length;
+}
+
 export function getCompletionRate(tasks: Task[], period: string): number | null {
-  const active = tasks.filter((t) => !t.isArchived);
-  const planned = active.filter((t) => {
-    const ts = new Date(t.createdAt).getTime();
-    if (period === 'today') return isToday(ts);
-    if (period === 'week')  return isThisWeek(ts);
-    if (period === 'month') return isThisMonth(ts);
-    return true;
-  });
-  if (planned.length === 0) return null;
-  const completed = active.filter((t) => {
-    if (!t.isCompleted || !t.completedAt) return false;
-    const ts = new Date(t.completedAt).getTime();
-    if (period === 'today') return isToday(ts);
-    if (period === 'week')  return isThisWeek(ts);
-    if (period === 'month') return isThisMonth(ts);
-    return true;
-  });
-  return Math.round((completed.length / planned.length) * 100);
+  const [start, end] = periodBounds(period);
+  return completionRateBetween(tasks, start, end);
 }
 
 

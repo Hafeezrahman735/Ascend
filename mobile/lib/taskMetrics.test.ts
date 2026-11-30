@@ -3,6 +3,8 @@ import {
   formatSeconds,
   formatDuration,
   getCompletionRate,
+  completionRateBetween,
+  todaysTaskCount,
   getPeakHour,
   formatPeakWindow,
   getMonday,
@@ -85,6 +87,46 @@ describe('getCompletionRate', () => {
     ] as Task[];
     // One planned, one completed — the archived task must not count as planned.
     expect(getCompletionRate(tasks, 'today')).toBe(100);
+  });
+});
+
+describe('completionRateBetween', () => {
+  const DAY = 86_400_000;
+  const start = Date.UTC(2026, 10, 23);
+  const end = start + 7 * DAY;
+  const at = (ms: number) => new Date(ms).toISOString();
+  const open = (createdMs: number) => ({ ...task(), createdAt: at(createdMs) }) as Task;
+  const done = (createdMs: number, doneMs: number) =>
+    ({ ...task(), createdAt: at(createdMs), isCompleted: true, completedAt: at(doneMs) }) as Task;
+
+  it('never goes past 100% when older tasks are finished this week', () => {
+    // The bug: 3 done this week over 1 created this week read as 300%.
+    const tasks = [
+      done(start - 10 * DAY, start + DAY),
+      done(start - 10 * DAY, start + 2 * DAY),
+      done(start - 3 * DAY, start + 3 * DAY),
+      open(start + DAY),
+    ];
+    expect(completionRateBetween(tasks, start, end)).toBe(75);
+  });
+
+  it('leaves out tasks finished before the week began', () => {
+    const tasks = [done(start - 10 * DAY, start - DAY), open(start - 2 * DAY)];
+    expect(completionRateBetween(tasks, start, end)).toBe(0);
+  });
+
+  it('leaves out tasks created after the week ended', () => {
+    const tasks = [done(start, start + DAY), open(end + DAY)];
+    expect(completionRateBetween(tasks, start, end)).toBe(100);
+  });
+
+  it('counts a task finished after the week as open during it', () => {
+    const tasks = [done(start, start + DAY), done(start, end + DAY)];
+    expect(completionRateBetween(tasks, start, end)).toBe(50);
+  });
+
+  it('returns null when nothing was open', () => {
+    expect(completionRateBetween([], start, end)).toBeNull();
   });
 });
 
@@ -310,5 +352,20 @@ describe('getDueChip', () => {
   it('reads the server ISO form identically to the date-only form', () => {
     expect(getDueChip(dueTask({ dueDate: '2026-08-27T00:00:00.000Z' }), C, NOW)?.label)
       .toBe(getDueChip(dueTask({ dueDate: '2026-08-27' }), C, NOW)?.label);
+  });
+});
+
+describe('todaysTaskCount', () => {
+  it('counts open tasks and tasks done today, not tasks done before', () => {
+    const now = new Date();
+    const lastWeek = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    const tasks = [
+      task(),
+      task(),
+      { ...task(), isCompleted: true, completedAt: now.toISOString() },
+      { ...task(), isCompleted: true, completedAt: lastWeek },
+      { ...task(), isArchived: true },
+    ] as Task[];
+    expect(todaysTaskCount(tasks)).toBe(3);
   });
 });

@@ -1,6 +1,7 @@
 import {
   useEffect, useRef, useState, useMemo,
 } from 'react';
+import { getLocalDateString } from '../../utils/date';
 import {
   View,
   Text,
@@ -816,7 +817,10 @@ export default function YouScreen() {
   // Compute week dots and studiedToday from server-fetched activeDates
   const serverDerivedStreak = useMemo(() => {
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    // Local date: the server buckets activeDates in the phone's own zone. The
+    // UTC date rolled over at 6 PM in Chicago, the same hour the at-risk warning
+    // starts, so a day you had studied read as "streak at risk" all evening.
+    const todayStr = getLocalDateString(today);
     const weekStart = getMonday(today);
     const thisWeekDays = Array<boolean>(7).fill(false);
     for (const dateStr of weekActiveDates) {

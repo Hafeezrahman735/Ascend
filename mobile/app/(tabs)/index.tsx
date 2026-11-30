@@ -36,11 +36,10 @@ import type { Lens } from '../../components/timeReport/TimeAnalyticsView';
 import TimeCard from '../../components/timeReport/TimeCard';
 import { lastSessionOnGoal, sortGoalsByUrgency, type GoalStatusAction } from '../../lib/goalStats';
 import { useAuthStore } from '../../stores/authStore';
-import { useTimerStore, syncQueuedSessions } from '../../stores/timerStore';
+import { useTimerStore } from '../../stores/timerStore';
 import { useGamificationStore } from '../../stores/gamificationStore';
-import { getSessionHistory, mergeWithServerSessions, type SessionRecord } from '../../store/sync';
-import { api } from '../../services/api';
-import { getQueuedSessionIds } from '../../services/sessionOutbox';
+import { type SessionRecord } from '../../store/sync';
+import { useSessionHistory } from '../../hooks/useSessionHistory';
 import { setDailyTarget } from '../../services/dailyTargetSync';
 import { priorityColor, priorityLabel } from '../../utils/priority';
 import {
@@ -48,7 +47,7 @@ import {
 } from '../../utils/date';
 import { useTagStyle, useTagOverrideStore } from '../../utils/tagStyle';
 import {
-  getMonday, isToday, formatSeconds,
+  getMonday, isToday, formatSeconds, todaysTaskCount, focusToday,
   formatDuration, getDueChip, isYesterdayLocal, calcDaysUntilDue,
   startOfThisWeekMs, startOfWeekNMs, getLastWeekCompletionRate,
   getPeakHour, formatPeakWindow, getCompletionRate, formatOverdue,
@@ -978,7 +977,7 @@ export default function TasksScreen() {
   const hasActivity = useGamificationStore((s) => s.activity.length > 0);
   const hasNoSessions = useGamificationStore((s) => s.totalSessions === 0);
 
-  const [sessionHistory, setSessionHistory] = useState<SessionRecord[]>([]);
+  const sessionHistory = useSessionHistory();
   const [activeView, setActiveView] = useState<ActiveView>(null);
   // See more always opens on All (D3). This screen stays mounted as a tab, so
   // the reset has to happen on every open rather than on mount.
@@ -1027,22 +1026,6 @@ export default function TasksScreen() {
     useGamificationStore.getState().checkAndResetDayStreak();
   });
 
-  const loadSessionHistory = useCallback(async () => {
-    try {
-      const hist = await getSessionHistory();
-      setSessionHistory(hist);
-      // Deliver anything queued first, so the server list below already has it.
-      await syncQueuedSessions();
-      const userId = useAuthStore.getState().user?.id;
-      const res = await api.get<{ sessions: { id: string; completedAt: string; durationSeconds: number; taskId: string | null; taskLabel: string | null; clientSessionId: string | null }[] }>('/timer/sessions');
-      if (res.success && res.data?.sessions) {
-        const queued = userId ? await getQueuedSessionIds(userId) : new Set<string>();
-        await mergeWithServerSessions(res.data.sessions, queued);
-        setSessionHistory(await getSessionHistory());
-      }
-    } catch { /* non-critical */ }
-  }, []);
-
   useFocusEffect(useCallback(() => {
     useTaskStore.getState().fetchTasks(true);
     useGoalStore.getState().fetchGoals(true);
@@ -1050,8 +1033,7 @@ export default function TasksScreen() {
     // Templates were only ever fetched after editing a recurring task, so the
     // store was empty on a cold start and nothing could render them.
     useTaskStore.getState().fetchRecurringTemplates();
-    loadSessionHistory();
-  }, [loadSessionHistory]));
+  }, []));
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -1089,8 +1071,7 @@ export default function TasksScreen() {
 
   // ── Session analytics ──
   const todaySessions = useMemo(() => sessionHistory.filter((s) => s.type === 'focus' && isToday(s.completedAt)), [sessionHistory]);
-  const sessionsToday = todaySessions.length;
-  const focusSecondsToday = useMemo(() => todaySessions.reduce((sum, s) => sum + s.durationSeconds, 0), [todaySessions]);
+  const { sessions: sessionsToday, seconds: focusSecondsToday } = useMemo(() => focusToday(sessionHistory), [sessionHistory]);
 
   // Seconds, not session count: a 90-minute session and a 5-minute one are not
   // the same amount of work and must not draw the same bar.
@@ -1171,7 +1152,10 @@ export default function TasksScreen() {
   // ── Pill strip data ──
   const completedToday = useMemo(() => tasks.filter((t) => t.isCompleted && t.completedAt && isToday(new Date(t.completedAt).getTime())).length, [tasks]);
   const yesterdayCompleted = useMemo(() => tasks.filter((t) => t.isCompleted && t.completedAt && isYesterdayLocal(new Date(t.completedAt).getTime())).length, [tasks]);
-  const totalActiveTasks = nonArchived.length;
+  // Today's plate: what is still open plus what got done today. Every finished
+  // task stays unarchived, so counting all of them made the denominator grow
+  // forever ("3/29" for a list of 11 open tasks).
+  const totalActiveTasks = useMemo(() => todaysTaskCount(nonArchived), [nonArchived]);
   const lastWeekCompletionRate = useMemo(() => getLastWeekCompletionRate(tasks), [tasks]);
   // The stored goal, in the unit everything else on this screen counts in.
   // Shared with the Focus tab's "Target left" card — see lib/dailyTarget.ts.
@@ -1352,7 +1336,7 @@ export default function TasksScreen() {
 
   if (activeView === 'goal-detail') {
     const tasksDoneToday = tasks.filter((t) => t.isCompleted && t.completedAt && isToday(new Date(t.completedAt).getTime())).length;
-    const totalActive = nonArchived.length;
+    const totalActive = todaysTaskCount(nonArchived);
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: Colors.bg }} edges={['top']}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 14 }}>

@@ -17,7 +17,13 @@
  *  ever delivered to one. */
 export const DEMO_EMAIL_DOMAIN = '@ascend.invalid';
 
-export const MAIN_USERNAME = 'test_user_1';
+/** The main account's name on screen. The teardown finds it by this name AND
+ *  the login email together, never the name alone, so a real person who picks
+ *  the same name is never touched. */
+export const MAIN_USERNAME = 'maya_chen';
+/** Names the main account went by before. A re-run removes those too, on the
+ *  same email only, so renaming it leaves nothing behind. */
+export const PREVIOUS_MAIN_USERNAMES = ['test_user_1'];
 export const MAIN_AVATAR = '🎨';
 
 /**
@@ -59,7 +65,7 @@ export interface GoalSpec {
  */
 export const GOALS: GoalSpec[] = [
   { key: 'bloom', title: 'Bloom Bakery social media', tag: 'bloom', createdDaysAgo: 24, deadlineInDays: 12, plannedHours: 19 },
-  { key: 'acme', title: 'Acme YouTube channel', tag: 'acme', createdDaysAgo: 21, deadlineInDays: 18, plannedHours: 19 },
+  { key: 'acme', title: 'Acme YouTube channel', tag: 'acme', createdDaysAgo: 21, deadlineInDays: 18, plannedHours: 17 },
   { key: 'fieldnote', title: 'Fieldnote AI content system', tag: 'fieldnote', createdDaysAgo: 14, deadlineInDays: 35, plannedHours: 18 },
   { key: 'brand', title: 'Grow my own LinkedIn', tag: 'linkedin', createdDaysAgo: 28, plannedHours: 12 },
   { key: 'business', title: 'Running the business', tag: 'admin', createdDaysAgo: 88 },
@@ -71,7 +77,8 @@ export type TaskKey =
   | 'acme-edit' | 'acme-plan' | 'acme-script' | 'acme-channel' | 'acme-kickoff'
   | 'fn-prompts' | 'fn-newsletter' | 'fn-map'
   | 'own-posts' | 'own-portfolio'
-  | 'admin' | 'invoices' | 'tax-estimate' | 'acme-proposal'
+  | 'admin' | 'invoices' | 'tax-estimate' | 'acme-proposal' | 'fn-contract'
+  | 'bloom-schedule' | 'acme-thumbs' | 'fn-review'
   | 'ks-strategy' | 'ks-content' | 'ks-report'
   | 'bd-ads' | 'bd-reviews';
 
@@ -129,6 +136,8 @@ export const TASKS: TaskSpec[] = [
     slot: { startHour: 9, minutes: 120 },
   },
   {
+    // Today's unplanned session is on it: one of its 2 x 25 minutes done, the
+    // Focus screenshot runs the other.
     key: 'invoices', title: 'Send this month’s invoices', tag: 'admin', goal: 'business', estSessions: 1, priority: 'high', createdDaysAgo: 2, dueInDays: 3,
     description: 'Bloom monthly retainer, Acme video edits, Fieldnote setup hours. Net 14.',
     slot: { startHour: 16, minutes: 30 },
@@ -141,12 +150,27 @@ export const TASKS: TaskSpec[] = [
     key: 'own-portfolio', title: 'Add the Kestrel campaign to my portfolio', tag: 'linkedin', goal: 'brand', estSessions: 3, priority: 'low', createdDaysAgo: 28,
     description: 'Before and after, the posts that worked, and the follower growth.',
   },
-  // The odd jobs every freelancer has. Today's unplanned session is on it.
+  // The odd jobs every freelancer has.
   {
     key: 'admin', title: 'Email & admin', tag: 'admin', goal: 'business', estSessions: 24, priority: 'medium', createdDaysAgo: 85,
     description: 'Inbox, client DMs, quotes, scheduling, receipts.',
   },
+  // Finished this morning, worked on yesterday (FIXED_DAYS). Done today
+  // counts in this week whatever the weekday, so Today's "Tasks done" and
+  // weekly completion read like a working day on any day the seed runs.
+  {
+    key: 'bloom-schedule', title: 'Schedule Bloom Bakery’s weekend posts', tag: 'bloom', estSessions: 1, priority: 'medium', createdDaysAgo: 3, dueInDays: 0, completedDaysAgo: 0,
+  },
+  {
+    key: 'acme-thumbs', title: 'Reply to Acme’s thumbnail feedback', tag: 'acme', estSessions: 1, priority: 'medium', createdDaysAgo: 1, dueInDays: 0, completedDaysAgo: 0,
+  },
+  {
+    key: 'fn-review', title: 'Review Fieldnote’s first AI-drafted newsletter', tag: 'fieldnote', estSessions: 1, priority: 'high', createdDaysAgo: 2, dueInDays: 0, completedDaysAgo: 0,
+  },
   // Recently finished, so there is history behind the completion rate.
+  {
+    key: 'fn-contract', title: 'Send Fieldnote the updated contract', tag: 'admin', goal: 'business', estSessions: 1, priority: 'high', createdDaysAgo: 5, dueInDays: -3, completedDaysAgo: 3,
+  },
   {
     key: 'bloom-holiday', title: 'Plan Bloom Bakery’s holiday content calendar', tag: 'bloom', goal: 'bloom', estSessions: 10, priority: 'high', createdDaysAgo: 20, dueInDays: -7, completedDaysAgo: 8,
     description: 'Six weeks of posts around the holiday menu and pre-orders. Approved on the second round.',
@@ -274,7 +298,7 @@ export type ClockTime = [number, number];
 
 /**
  * Today, the hero screenshot: four planned blocks across three clients, focus
- * in the first three, and one session nobody planned (email). The Day view and
+ * in the first three, and one session nobody planned (the month's invoices). The Day view and
  * Today read "3h 5m of 4h 15m planned · 25m unplanned".
  *
  * The times are a template for a seed run at about 5:30 PM, when the founder
@@ -297,7 +321,7 @@ export const TODAY_PLAN: {
     { strand: { kind: 'task', key: 'bloom-captions' }, start: [12, 5], minutes: 50 },
     { strand: { kind: 'task', key: 'bloom-captions' }, start: [13, 5], minutes: 25 },
     { strand: { kind: 'task', key: 'acme-edit' }, start: [14, 0], minutes: 50 },
-    { strand: { kind: 'task', key: 'admin' }, start: [15, 5], minutes: 25 },
+    { strand: { kind: 'task', key: 'invoices' }, start: [15, 5], minutes: 25 },
     { strand: { kind: 'task', key: 'fn-prompts' }, start: [16, 30], minutes: 35 },
   ],
 };
@@ -314,6 +338,9 @@ export const FIXED_DAYS: Record<number, FixedBlock[]> = {
     { strand: { kind: 'task', key: 'acme-edit' }, minutes: 50 },
     { strand: { kind: 'task', key: 'admin' }, minutes: 30 },
     { strand: { kind: 'task', key: 'fn-prompts' }, minutes: 45 },
+    { strand: { kind: 'task', key: 'bloom-schedule' }, minutes: 25 },
+    { strand: { kind: 'task', key: 'acme-thumbs' }, minutes: 25 },
+    { strand: { kind: 'task', key: 'fn-review' }, minutes: 25 },
   ],
 };
 

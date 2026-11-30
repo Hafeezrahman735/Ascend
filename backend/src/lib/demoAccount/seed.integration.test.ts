@@ -5,7 +5,7 @@ import { prisma } from '../prisma';
 import { achievements } from '../achievementSeedData';
 import { loadAchievementCatalogue } from '../achievementCatalogue';
 import { createUser, authed } from '../../test/factories';
-import { DEMO_EMAIL_DOMAIN, FRIENDS, GOALS, GROUP, HABITS, MAIN_USERNAME } from './content';
+import { DEMO_EMAIL_DOMAIN, FRIENDS, GOALS, GROUP, HABITS, MAIN_USERNAME, PREVIOUS_MAIN_USERNAMES } from './content';
 import { ARCHIVE_DAYS, calendarEvents } from './plan';
 import { friendEmail, seedDemoAccount, teardownDemoAccount } from './seed';
 import { dateKeyIn, shiftDateKey } from './time';
@@ -17,8 +17,8 @@ import { dateKeyIn, shiftDateKey } from './time';
  * up here first rather than on a phone.
  */
 
-// An ordinary, easy-to-type address: the main account is found by its
-// username, so its email does not need the demo domain.
+// An ordinary, easy-to-type address: the main account is found by this email
+// and its username together, so it does not need the demo domain.
 const EMAIL = 'test@ascend.com';
 const PASSWORD = 'demo-password-123';
 
@@ -54,7 +54,7 @@ async function seed() {
 
 async function demoCounts() {
   const users = await prisma.user.findMany({
-    where: { OR: [{ email: { endsWith: DEMO_EMAIL_DOMAIN } }, { username: MAIN_USERNAME }] },
+    where: { OR: [{ email: { endsWith: DEMO_EMAIL_DOMAIN } }, { email: EMAIL }] },
     select: { id: true },
   });
   const ids = users.map((u) => u.id);
@@ -323,7 +323,7 @@ describe('seedDemoAccount — re-running and tearing down', () => {
     const demo = await prisma.user.findUniqueOrThrow({ where: { username: MAIN_USERNAME } });
     await prisma.socialPost.update({ where: { id: realPost.id }, data: { reactions: { '🔥': [demo.id, real.id], '💪': [demo.id] } } });
 
-    const removed = await teardownDemoAccount(prisma);
+    const removed = await teardownDemoAccount(prisma, EMAIL);
     expect(removed).toHaveLength(FRIENDS.length + 1);
     expect(await demoCounts()).toEqual({ users: 0, sessions: 0, posts: 0, tasks: 0, follows: 0, groups: 0 });
 
@@ -342,6 +342,26 @@ describe('seedDemoAccount — re-running and tearing down', () => {
     ).rejects.toThrow('not the demo account');
     expect(await demoCounts()).toEqual(before);
     expect(await prisma.user.count({ where: { id: real.id } })).toBe(1);
+  });
+
+  it('never removes a real account that only shares the demo name', async () => {
+    // Someone signed up as the demo name on another email: the seed refuses
+    // rather than take the name, and the teardown leaves them alone.
+    const namesake = await createUser({ username: MAIN_USERNAME, email: 'namesake@example.com' });
+    await expect(
+      seedDemoAccount(prisma, { email: EMAIL, password: PASSWORD, timeZone: daytimeZone(new Date()) }),
+    ).rejects.toThrow('already belongs to another account');
+
+    await teardownDemoAccount(prisma, EMAIL);
+    expect(await prisma.user.count({ where: { id: namesake.id } })).toBe(1);
+  });
+
+  it('replaces the account under its old name when the name changes', async () => {
+    const old = await createUser({ username: PREVIOUS_MAIN_USERNAMES[0], email: EMAIL });
+    await seed();
+    expect(await prisma.user.count({ where: { id: old.id } })).toBe(0);
+    const main = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
+    expect(main.username).toBe(MAIN_USERNAME);
   });
 
   it('leaves the previous seed untouched when a run fails part-way', async () => {

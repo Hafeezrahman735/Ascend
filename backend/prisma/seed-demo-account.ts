@@ -1,5 +1,5 @@
 /**
- * Seeds the marketing demo account (test_user_1) and the seven people around
+ * Seeds the marketing demo account (maya_chen) and the seven people around
  * it, for App Store and launch screenshots. STAGING ONLY.
  *
  * Re-running wipes and rebuilds everything, with every date relative to now,
@@ -48,7 +48,8 @@ async function main(): Promise<void> {
     console.log(`\n  Log in as ${s.email} with DEMO_ACCOUNT_PASSWORD.`);
     console.log('  Today\'s plan slides with the clock: seeded at about 5:30 PM it reads');
     console.log('  "3h 5m of 4h 15m planned · 25m unplanned", with the last block still ahead.');
-    console.log('  Take the screenshots before that block starts (about 90 minutes from now).\n');
+    console.log('  Take the screenshots before that block starts (about 90 minutes from now).');
+    console.log('  Focus shot: pick "Send this month’s invoices" (2 × 25 min, the first one done).\n');
   } finally {
     await prisma.$disconnect();
   }

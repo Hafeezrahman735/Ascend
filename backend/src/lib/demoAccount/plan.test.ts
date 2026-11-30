@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { achievements } from '../achievementSeedData';
 import { dayNameFromLocalDate } from '../localDate';
-import { FRIENDS, GOALS, HABITS, TASKS } from './content';
+import { FRIENDS, GOALS, HABITS, MAIN_USERNAME, SESSION_MINUTES, TASKS } from './content';
 import {
   ARCHIVE_DAYS, DayTooShortError, GOAL_PACE, MAIN_HISTORY_DAYS, archiveSessionsByDay, calendarEvents, checkPlan,
   deriveUnlocks, goalPaces, habitEndDate, leaderboardOf, planFriend, planMain, sumMinutes,
@@ -84,8 +84,8 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
       const key = s.strand.key;
       const block = main.todayBlocks.find((b) => b.task === key);
       if (!block) {
-        // Only the email session is meant to be unplanned.
-        expect(key).toBe('admin');
+        // Only the invoices session is meant to be unplanned.
+        expect(key).toBe('invoices');
         continue;
       }
       expect(minuteOfDay(s.startedAt)).toBeGreaterThanOrEqual(block.startMinutes);
@@ -117,13 +117,13 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
     }
   });
 
-  it('keeps every task within its session estimate, and open ones short of it', () => {
+  it('keeps every task within its estimate, and open ones short of it', () => {
     // An uncapped generator once put 10 sessions on a 3-session task — a
-    // progress bar at 333% on the Tasks screen.
+    // progress bar at 333% on the Tasks screen. The bar measures minutes.
     for (const t of TASKS) {
-      const on = main.sessions.filter((s) => s.strand.kind === 'task' && s.strand.key === t.key).length;
-      expect(on).toBeLessThanOrEqual(t.estSessions);
-      if (t.completedDaysAgo === undefined) expect(on).toBeLessThan(t.estSessions);
+      const on = main.sessions.filter((s) => s.strand.kind === 'task' && s.strand.key === t.key);
+      expect(on.length, t.key).toBeLessThanOrEqual(t.estSessions);
+      if (t.completedDaysAgo === undefined) expect(sumMinutes(on), t.key).toBeLessThan(t.estSessions * SESSION_MINUTES);
     }
   });
 
@@ -141,7 +141,7 @@ describe.each(RUNS)('planMain — $label', ({ now, timeZone }) => {
 
   it('ranks the account on the podium but not first, which the seed also enforces', () => {
     const board = leaderboardOf(main, FRIENDS.map((f) => planFriend(f, now, timeZone)));
-    const position = board.findIndex((r) => r.username === 'test_user_1') + 1;
+    const position = board.findIndex((r) => r.username === MAIN_USERNAME) + 1;
     expect(position).toBeGreaterThanOrEqual(2);
     expect(position).toBeLessThanOrEqual(3);
     expect(() => checkPlan(main, board)).not.toThrow();

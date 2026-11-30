@@ -15,6 +15,9 @@ import { isFocusSessionLocked } from '../../stores/sessionLock';
 import { getPhaseDuration } from '../../lib/phaseDuration';
 import { getPlanProgress, planBlockMinutes } from '../../lib/sessionPlan';
 import { targetProgress } from '../../lib/dailyTarget';
+import { focusToday } from '../../lib/taskMetrics';
+import { useSessionHistory } from '../../hooks/useSessionHistory';
+import { getLocalDateString } from '../../utils/date';
 import { cancelAllTimerNotifications } from '../../services/notifications';
 import { playAlarm, stopAlarm } from '../../lib/alarm';
 import { leftTheAppDuringRun } from '../../lib/alarmPolicy';
@@ -170,8 +173,13 @@ export default function TimerScreen() {
   const pickerLocked = isFocusSessionLocked(status, currentPhase);
   const timeLeft = useTimerStore((s) => s.timeLeft);
   const pomodoroRounds = useTimerStore((s) => s.pomodoroRounds);
-  const globalSessions = useTimerStore((s) => s.globalSessions);
-  const globalTotalTime = useTimerStore((s) => s.globalTotalTime);
+  // The account's sessions, not this phone's counters: the same list and the
+  // same helper as Today's pills, so the two screens agree.
+  const sessionHistory = useSessionHistory();
+  const { sessions: sessionsToday, seconds: focusSecondsToday } = useMemo(
+    () => focusToday(sessionHistory),
+    [sessionHistory],
+  );
   const settings = useTimerStore((s) => s.settings);
   const plannedFocusSeconds = useTimerStore((s) => s.plannedFocusSeconds);
   const start = useTimerStore((s) => s.start);
@@ -217,7 +225,7 @@ export default function TimerScreen() {
       useTimerStore.getState().tick();
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalDateString();
     const lastDate = useTimerStore.getState().lastSessionDate;
     if (lastDate && lastDate !== today) {
       const userId = useAuthStore.getState().user?.id;
@@ -435,8 +443,8 @@ export default function TimerScreen() {
   // "Target reached". With no target configured there is nothing to be short of,
   // so it reads as a muted dash rather than a zero, which would look achieved.
   const targetLeft = useMemo(
-    () => targetProgress(globalTotalTime, settings.dailyFocusMinutes * 60),
-    [globalTotalTime, settings.dailyFocusMinutes],
+    () => targetProgress(focusSecondsToday, settings.dailyFocusMinutes * 60),
+    [focusSecondsToday, settings.dailyFocusMinutes],
   );
   const targetLeftValue =
     targetLeft.kind === 'none' ? '—'
@@ -853,12 +861,12 @@ export default function TimerScreen() {
           marginBottom: 6,
         }}>
           <FocusStatCard
-            value={formatGlobalTime(globalTotalTime)}
+            value={formatGlobalTime(focusSecondsToday)}
             valueColor={Colors.accent}
             label="Focus Time Today"
           />
           <FocusStatCard
-            value={String(globalSessions)}
+            value={String(sessionsToday)}
             valueColor={Colors.textBright}
             label="Sessions Completed"
           />

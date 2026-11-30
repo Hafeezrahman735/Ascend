@@ -19,10 +19,10 @@
 
 import type { PrismaClient } from '@prisma/client';
 import { prisma as defaultPrisma } from './prisma';
-import { DEMO_EMAIL_DOMAIN } from './demoAccount/content';
+import { DEMO_EMAIL_DOMAIN, MAIN_USERNAME, PREVIOUS_MAIN_USERNAMES } from './demoAccount/content';
 
-/** The staging screenshot account (memory: demo account seed). */
-export const SEED_USERNAMES = ['test_user_1'] as const;
+/** The staging screenshot account, under its current and earlier names. */
+export const SEED_USERNAMES: readonly string[] = [MAIN_USERNAME, ...PREVIOUS_MAIN_USERNAMES];
 
 /**
  * The accounts prisma/seed-demo-users.ts creates. Kept as a list, not an
@@ -70,7 +70,7 @@ export interface BetaReportRow {
 /** Whether an account is a demo or seed account, which the report leaves out. */
 export function isSeedAccount(user: { username: string; email: string }): boolean {
   const email = user.email.toLowerCase();
-  return (SEED_USERNAMES as readonly string[]).includes(user.username)
+  return SEED_USERNAMES.includes(user.username)
     || email.endsWith(DEMO_EMAIL_DOMAIN)
     || (SEED_DEMO_EMAILS as readonly string[]).includes(email);
 }
