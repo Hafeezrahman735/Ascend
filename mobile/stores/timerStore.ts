@@ -18,7 +18,7 @@ import {
   type SessionCompletion,
 } from '../services/sessionOutbox';
 import { elapsedInPhase, remainingInPhase, type TimerPhase } from '../lib/phaseDuration';
-import { nextPlannedFocusSeconds } from '../lib/sessionPlan';
+import { nextPlannedFocusSeconds, planBlockMinutes } from '../lib/sessionPlan';
 import { creditableSessionSeconds, MAX_SESSION_SECONDS } from '../lib/sessionCredit';
 import { log } from '../lib/log';
 import { migrateDailyGoal, clampGoalMinutes, DEFAULT_DAILY_TARGET_MINUTES } from '../lib/dailyTarget';
@@ -33,6 +33,11 @@ interface Settings {
   sessionsUntilLong: number;
   /** Minutes of focus the user is aiming for each day. Set directly, never derived. */
   dailyFocusMinutes: number;
+  /**
+   * Off: a task's whole remaining estimate runs as one session, and finishing
+   * a session goes straight back to ready with no break in between.
+   */
+  breaksEnabled: boolean;
 }
 
 // Device-level key — shared across all accounts (settings only)
@@ -41,7 +46,8 @@ const TIMER_SETTINGS_KEY = 'timer:settings';
 // The chosen mode, device-level for the same reason the durations are: it is a
 // preference about this device's timer, not part of any account's data. Kept in
 // its own key rather than folded into TIMER_SETTINGS_KEY so `Settings` stays the
-// four durations and a target, and nothing that spreads it inherits a mode.
+// durations, the target and the breaks switch, and nothing that spreads it
+// inherits a mode.
 const TIMER_MODE_KEY = 'timer:mode';
 
 // Active running/paused session snapshot. Because JS is frozen when the app is
@@ -134,6 +140,7 @@ interface TimerState {
   setShortBreakDuration: (minutes: number) => void;
   setLongBreakDuration: (minutes: number) => void;
   setDailyFocusMinutes: (minutes: number) => void;
+  setBreaksEnabled: (enabled: boolean) => void;
   setMode: (mode: TimerMode) => void;
   startStopwatch: () => void;
   /** Commits the run and returns the seconds actually credited to focus time. */
@@ -148,6 +155,7 @@ const DEFAULT_SETTINGS: Settings = {
   longBreakDuration: 900,
   sessionsUntilLong: 4,
   dailyFocusMinutes: DEFAULT_DAILY_TARGET_MINUTES,
+  breaksEnabled: true,
 };
 
 // Single definition of the local-date convention lives in utils/date.ts.
@@ -174,7 +182,7 @@ function plannedFocusForSelectedTask(settings: Settings): number | null {
 
   const loggedMinutes = Math.round((task.totalTimeOnTask ?? 0) / 60);
   const remainingMinutes = task.estimatedMinutes - loggedMinutes;
-  return nextPlannedFocusSeconds(remainingMinutes, Math.round(settings.workDuration / 60));
+  return nextPlannedFocusSeconds(remainingMinutes, planBlockMinutes(settings));
 }
 
 export const useTimerStore = create<TimerState>((set, get) => ({
@@ -300,9 +308,11 @@ export const useTimerStore = create<TimerState>((set, get) => ({
       const newGlobalTotalTime = isNewDay ? sessionDuration : globalTotalTime + sessionDuration;
 
       set({
-        status: 'break',
-        currentPhase: nextPhase,
-        timeLeft: breakDuration,
+        // Breaks off: straight back to ready. The next session's length is
+        // loaded below, once this one's time is on the task.
+        ...(settings.breaksEnabled
+          ? { status: 'break' as const, currentPhase: nextPhase, timeLeft: breakDuration }
+          : { status: 'idle' as const, currentPhase: 'focus' as const, plannedFocusSeconds: null }),
         pomodoroRounds: newRounds,
         globalSessions: newGlobalSessions,
         globalTotalTime: newGlobalTotalTime,
@@ -349,6 +359,10 @@ export const useTimerStore = create<TimerState>((set, get) => ({
           taskLabel,
         });
       }
+      if (!settings.breaksEnabled) {
+        get().previewFocusLength();
+        persistActiveSession();
+      }
     } else {
       // Break completed — return to focus idle, no stats update.
       // Re-derived rather than read from a stored queue: the task’s logged time
@@ -373,7 +387,11 @@ export const useTimerStore = create<TimerState>((set, get) => ({
 
     if (status === 'idle' && currentPhase === 'focus') return;
 
-    if (currentPhase === 'focus') {
+    if (currentPhase === 'focus' && !settings.breaksEnabled) {
+      // Skip focus with breaks off: back to ready, nothing recorded.
+      set({ status: 'idle', startedAt: null, elapsedAtPause: 0, plannedFocusSeconds: null });
+      get().previewFocusLength();
+    } else if (currentPhase === 'focus') {
       // Skip focus: advance cycle position without recording session
       const newRounds = pomodoroRounds + 1;
       const isLongBreak = newRounds % settings.sessionsUntilLong === 0;
@@ -501,6 +519,13 @@ export const useTimerStore = create<TimerState>((set, get) => ({
       settings: { ...state.settings, dailyFocusMinutes },
     }));
     saveSettings();
+  },
+
+  setBreaksEnabled: (enabled: boolean) => {
+    set((state) => ({ settings: { ...state.settings, breaksEnabled: enabled } }));
+    saveSettings();
+    // A ready timer shows the new length straight away; a running one keeps its own.
+    get().previewFocusLength();
   },
 
   setMode: (mode: TimerMode) => {

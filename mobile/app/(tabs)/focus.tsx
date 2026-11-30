@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Dimensions, Modal, ScrollView, Alert, AppState } from 'react-native';
+import { View, Text, Dimensions, Modal, ScrollView, Alert, AppState, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, {
   useSharedValue,
@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useTimerStore } from '../../stores/timerStore';
 import { isFocusSessionLocked } from '../../stores/sessionLock';
 import { getPhaseDuration } from '../../lib/phaseDuration';
-import { getSessionPlan } from '../../lib/sessionPlan';
+import { getPlanProgress, planBlockMinutes } from '../../lib/sessionPlan';
 import { targetProgress } from '../../lib/dailyTarget';
 import { cancelAllTimerNotifications } from '../../services/notifications';
 import { playAlarm, stopAlarm } from '../../lib/alarm';
@@ -263,9 +263,15 @@ export default function TimerScreen() {
   // Completion alerts — detect transitions via previous-value refs
   const prevStatusRef = useRef(status);
   const prevPhaseRef = useRef(currentPhase);
+  // With breaks off, finishing and skipping both go running -> ready. Only a
+  // finished session records an id, so a new id is what tells them apart.
+  const seenCompletedIdRef = useRef(useTimerStore.getState().lastCompletedSessionId);
   useEffect(() => {
     const prevStatus = prevStatusRef.current;
     const prevPhase = prevPhaseRef.current;
+    const completedId = useTimerStore.getState().lastCompletedSessionId;
+    const justCompleted = completedId !== seenCompletedIdRef.current;
+    seenCompletedIdRef.current = completedId;
 
     // A new running segment began — reset the backgrounded tracker so this run
     // starts fresh.
@@ -312,6 +318,16 @@ export default function TimerScreen() {
         () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
         'Focus Complete! 🎯',
         'Great work. Start your break when ready.',
+      );
+    }
+
+    // Focus session just completed with breaks off: straight back to ready.
+    if (prevStatus === 'running' && prevPhase === 'focus' && status === 'idle'
+      && currentPhase === 'focus' && justCompleted) {
+      acknowledge(
+        () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+        'Focus Complete! 🎯',
+        'Great work. Start the next session when ready.',
       );
     }
 
@@ -475,17 +491,18 @@ export default function TimerScreen() {
   const planBlocks = useMemo(() => {
     if (isStopwatch || !selectedTask?.estimatedMinutes) return null;
     const loggedMinutes = Math.round((selectedTask.totalTimeOnTask ?? 0) / 60);
-    const remaining = selectedTask.estimatedMinutes - loggedMinutes;
-    return getSessionPlan(remaining, Math.round(settings.workDuration / 60));
-  }, [isStopwatch, selectedTask, settings.workDuration]);
+    return getPlanProgress(selectedTask.estimatedMinutes, loggedMinutes, planBlockMinutes(settings));
+  }, [isStopwatch, selectedTask, settings]);
+  const planDoneCount = planBlocks?.filter((b) => b.done).length ?? 0;
 
   const planLabel = useMemo(() => {
     if (!planBlocks || planBlocks.length === 0) return null;
-    if (planBlocks.length === 1) return `${planBlocks[0]} min`;
-    const allSame = planBlocks.every((b) => b === planBlocks[0]);
+    const lengths = planBlocks.map((b) => b.minutes);
+    if (lengths.length === 1) return `${lengths[0]} min`;
+    const allSame = lengths.every((m) => m === lengths[0]);
     return allSame
-      ? `${planBlocks.length} × ${planBlocks[0]} min`
-      : `${planBlocks.join(' + ')} min`;
+      ? `${lengths.length} × ${lengths[0]} min`
+      : `${lengths.join(' + ')} min`;
   }, [planBlocks]);
 
   const minutes = Math.floor(timeLeft / 60).toString().padStart(2, '0');
@@ -501,6 +518,8 @@ export default function TimerScreen() {
   const [draftFocus, setDraftFocus] = useState(0);
   const [draftShort, setDraftShort] = useState(0);
   const [draftLong, setDraftLong] = useState(0);
+  const [draftBreaks, setDraftBreaks] = useState(true);
+  const setBreaksEnabled = useTimerStore((s) => s.setBreaksEnabled);
   const [showTaskPicker, setShowTaskPicker] = useState(false);
 
   return (
@@ -600,9 +619,9 @@ export default function TimerScreen() {
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={planBlocks
-            ? `Task plan, block 1 of ${planBlocks.length}, ${planLabel}`
+            ? `Task plan, ${planDoneCount} of ${planBlocks.length} sessions done, ${planLabel}`
             : `Pomodoro cycle, ${completedDots} of ${totalBreakBlocks} complete`}
-          accessibilityValue={{ min: 0, max: planBlocks ? planBlocks.length : totalBreakBlocks, now: planBlocks ? 1 : completedDots }}
+          accessibilityValue={{ min: 0, max: planBlocks ? planBlocks.length : totalBreakBlocks, now: planBlocks ? planDoneCount : completedDots }}
           style={{
             flexDirection: 'row',
             justifyContent: 'center',
@@ -610,21 +629,22 @@ export default function TimerScreen() {
             paddingVertical: 10,
           }}>
           {/* With a plan loaded this row shows THAT plan — one segment per
-              remaining block, width proportional to its length — instead of the
-              global pomodoro cycle. Two rows answering "how many blocks am I
-              doing" with different numbers would be worse than either alone. */}
+              block of the whole task, width proportional to its length — instead
+              of the global pomodoro cycle. Two rows answering "how many blocks am
+              I doing" with different numbers would be worse than either alone.
+              A block turns teal only once its session is done; the one in
+              progress stays gray while the ring shows how far along it is. */}
           {!isStopwatch && planBlocks
-            ? planBlocks.map((minutes, i) => {
-                const total = planBlocks.reduce((a, b) => a + b, 0);
-                const isCurrent = i === 0;
+            ? planBlocks.map((block, i) => {
+                const total = planBlocks.reduce((sum, b) => sum + b.minutes, 0);
                 return (
                   <View
                     key={i}
                     style={{
-                      width: Math.max(12, Math.round((minutes / total) * 180)),
+                      width: Math.max(12, Math.round((block.minutes / total) * 180)),
                       height: 6,
                       borderRadius: 3,
-                      backgroundColor: isCurrent ? Colors.accent : Colors.inactive,
+                      backgroundColor: block.done ? Colors.accent : Colors.inactive,
                       marginHorizontal: 3,
                     }}
                   />
@@ -714,6 +734,7 @@ export default function TimerScreen() {
               setDraftFocus(Math.round(settings.workDuration / 60));
               setDraftShort(Math.round(settings.shortBreakDuration / 60));
               setDraftLong(Math.round(settings.longBreakDuration / 60));
+              setDraftBreaks(settings.breaksEnabled);
               setShowDurationModal(true);
             }}
             style={{
@@ -982,22 +1003,50 @@ export default function TimerScreen() {
                 step={1}
                 onChange={setDraftFocus}
               />
-              <StepperRow
-                label="Short Break"
-                value={draftShort}
-                min={1}
-                max={480}
-                step={1}
-                onChange={setDraftShort}
-              />
-              <StepperRow
-                label="Long Break"
-                value={draftLong}
-                min={1}
-                max={480}
-                step={1}
-                onChange={setDraftLong}
-              />
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: Colors.border,
+              }}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={{ color: Colors.text, fontSize: 15 }}>Breaks</Text>
+                  <Text style={{ color: Colors.subtext, fontSize: 12, marginTop: 2 }}>
+                    {draftBreaks
+                      ? 'Tasks are split into sessions with breaks between'
+                      : 'Each task runs its whole estimate as one session'}
+                  </Text>
+                </View>
+                <Switch
+                  value={draftBreaks}
+                  onValueChange={setDraftBreaks}
+                  trackColor={{ false: Colors.inactive, true: Colors.primary }}
+                  thumbColor="white"
+                  accessibilityLabel="Breaks"
+                />
+              </View>
+              {draftBreaks && (
+                <>
+                  <StepperRow
+                    label="Short Break"
+                    value={draftShort}
+                    min={1}
+                    max={480}
+                    step={1}
+                    onChange={setDraftShort}
+                  />
+                  <StepperRow
+                    label="Long Break"
+                    value={draftLong}
+                    min={1}
+                    max={480}
+                    step={1}
+                    onChange={setDraftLong}
+                  />
+                </>
+              )}
 
               {/* Mode toggle — switch between the countdown timer and the count-up stopwatch */}
               <AppPressable
@@ -1043,6 +1092,7 @@ export default function TimerScreen() {
                     setWorkDuration(draftFocus);
                     setShortBreakDuration(draftShort);
                     setLongBreakDuration(draftLong);
+                    setBreaksEnabled(draftBreaks);
                     // New durations make any pending notification stale. Cancel it
                     // when not mid-session; a running timer keeps its original alarm.
                     if (useTimerStore.getState().status !== 'running') {

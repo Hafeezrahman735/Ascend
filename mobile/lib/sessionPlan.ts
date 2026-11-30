@@ -115,6 +115,58 @@ export function nextPlannedFocusSeconds(
   return plan[0] * 60;
 }
 
+/**
+ * The block length to plan a task with, in minutes.
+ *
+ * With breaks on it is the user's focus length. With breaks off there is nothing
+ * to split around, so the whole estimate runs as one sitting: planning with the
+ * longest session the server accepts does exactly that, and still splits a
+ * task too long for one session rather than losing it to a 400.
+ */
+export function planBlockMinutes(settings: { workDuration: number; breaksEnabled: boolean }): number {
+  if (!settings.breaksEnabled) return MAX_BLOCK_MINUTES;
+  return Math.round(settings.workDuration / 60);
+}
+
+export interface PlanBlock {
+  minutes: number;
+  /** True once a finished session has covered this block. */
+  done: boolean;
+}
+
+/**
+ * The whole task's split, with the blocks already worked marked done.
+ *
+ * Done blocks come from the split of the full estimate, covered front to back by
+ * the time logged. The blocks still to do are the plan for what is LEFT, the
+ * same call the timer makes, so the gray part of the bar is exactly what the
+ * timer will run next. Logged time is rounded to the 5-minute grid first: a
+ * session credited at 24:58 has done its 25-minute block.
+ *
+ * @returns null when the task has no usable plan at all.
+ */
+export function getPlanProgress(
+  estimatedMinutes: number,
+  loggedMinutes: number,
+  blockLengthMinutes: number,
+): PlanBlock[] | null {
+  const full = getSessionPlan(estimatedMinutes, blockLengthMinutes);
+  if (!full) return null;
+
+  const remainingPlan = getSessionPlan(estimatedMinutes - loggedMinutes, blockLengthMinutes);
+  if (!remainingPlan) return full.map((minutes) => ({ minutes, done: true }));
+
+  const logged = roundToGranularity(Math.max(0, loggedMinutes));
+  const done: PlanBlock[] = [];
+  let covered = 0;
+  for (const minutes of full) {
+    if (covered + minutes > logged) break;
+    covered += minutes;
+    done.push({ minutes, done: true });
+  }
+  return [...done, ...remainingPlan.map((minutes) => ({ minutes, done: false }))];
+}
+
 export const SESSION_PLAN_BOUNDS = {
   GRANULARITY,
   MIN_BLOCK_MINUTES,

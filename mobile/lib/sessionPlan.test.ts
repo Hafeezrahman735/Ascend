@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { getSessionPlan, nextPlannedFocusSeconds, SESSION_PLAN_BOUNDS } from './sessionPlan';
+import {
+  getSessionPlan, getPlanProgress, nextPlannedFocusSeconds, planBlockMinutes, SESSION_PLAN_BOUNDS,
+} from './sessionPlan';
 
 const { GRANULARITY, MIN_BLOCK_MINUTES, MAX_BLOCK_MINUTES } = SESSION_PLAN_BOUNDS;
 
@@ -166,5 +168,63 @@ describe('nextPlannedFocusSeconds', () => {
     expect(getSessionPlan(65 - 25, 25)).toEqual([20, 20]);
     expect(getSessionPlan(65 - 25 - 20, 25)).toEqual([20]);
     expect(getSessionPlan(65 - 25 - 20 - 20, 25)).toBeNull();
+  });
+});
+
+describe('getPlanProgress — the Focus screen bar', () => {
+  const done = (blocks: ReturnType<typeof getPlanProgress>) => blocks?.map((b) => b.done);
+
+  it('shows every block gray before the first session is done', () => {
+    expect(getPlanProgress(75, 0, 25)).toEqual([
+      { minutes: 25, done: false },
+      { minutes: 25, done: false },
+      { minutes: 25, done: false },
+    ]);
+  });
+
+  it('turns a block teal once its session is done, and keeps it on the bar', () => {
+    expect(done(getPlanProgress(75, 25, 25))).toEqual([true, false, false]);
+    expect(done(getPlanProgress(75, 50, 25))).toEqual([true, true, false]);
+  });
+
+  it('counts a session credited a few seconds short as done', () => {
+    expect(done(getPlanProgress(75, 24.97, 25))).toEqual([true, false, false]);
+  });
+
+  it('leaves a partly worked block gray', () => {
+    expect(done(getPlanProgress(75, 10, 25))).toEqual([false, false, false]);
+  });
+
+  it('plans the gray part exactly as the timer will run it', () => {
+    // 30 logged of 75: one 25 block covered; the timer plans 45 -> [25, 20].
+    const blocks = getPlanProgress(75, 30, 25);
+    expect(blocks?.filter((b) => !b.done).map((b) => b.minutes)).toEqual(getSessionPlan(45, 25));
+  });
+
+  it('shows everything teal once the estimate is used up', () => {
+    expect(done(getPlanProgress(75, 75, 25))).toEqual([true, true, true]);
+    expect(done(getPlanProgress(75, 90, 25))).toEqual([true, true, true]);
+  });
+
+  it('returns null when the task has no usable plan', () => {
+    expect(getPlanProgress(0, 0, 25)).toBeNull();
+  });
+});
+
+describe('planBlockMinutes — the Breaks setting', () => {
+  it('plans with the focus length when breaks are on', () => {
+    expect(planBlockMinutes({ workDuration: 1500, breaksEnabled: true })).toBe(25);
+  });
+
+  it('runs the whole estimate as one session when breaks are off', () => {
+    const length = planBlockMinutes({ workDuration: 1500, breaksEnabled: false });
+    expect(getSessionPlan(75, length)).toEqual([75]);
+    expect(nextPlannedFocusSeconds(75, length)).toBe(75 * 60);
+  });
+
+  it('still splits a task longer than the server allows for one session', () => {
+    const length = planBlockMinutes({ workDuration: 1500, breaksEnabled: false });
+    expect(length).toBe(MAX_BLOCK_MINUTES);
+    expect(getSessionPlan(480, length)).toEqual([240, 240]);
   });
 });

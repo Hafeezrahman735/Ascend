@@ -62,7 +62,7 @@ export function useTimerNotifications(): void {
         // timeLeft is the authoritative remaining seconds at segment start.
         const remainingSeconds = Math.max(1, state.timeLeft);
         if (state.currentPhase === 'focus') {
-          scheduleFocusDoneNotification(remainingSeconds, sound);
+          scheduleFocusDoneNotification(remainingSeconds, sound, state.settings.breaksEnabled);
         } else {
           scheduleBreakEndNotification(remainingSeconds, state.currentPhase === 'longBreak', sound);
         }

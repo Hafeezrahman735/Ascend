@@ -5,6 +5,7 @@ import { useTaskStore } from '../stores/taskStore';
 import { createTaskWithRetry } from '../services/createTaskWithRetry';
 import { useGoalStore } from '../stores/goalStore';
 import { useSettings } from '../store/hooks';
+import { planBlockMinutes } from '../lib/sessionPlan';
 import { followDate, formDate, type FormSaveData, type TaskFormPrefill } from '../lib/taskForm';
 import { getLocalDateString } from '../utils/date';
 import type TaskFormModal from '../components/TaskFormModal';
@@ -43,7 +44,8 @@ export function useTaskForm(options?: { onChanged?: (change: TaskFormChange) => 
   const refreshRecurring = useTaskStore((s) => s.refreshRecurring);
   const goals = useGoalStore((s) => s.goals);
   const settings = useSettings();
-  const sessionLengthMinutes = Math.round(settings.workDuration / 60);
+  // Breaks off plans the whole estimate as one session, same as the timer.
+  const sessionLengthMinutes = planBlockMinutes(settings);
 
   const [open, setOpen] = useState<OpenState | null>(null);
 

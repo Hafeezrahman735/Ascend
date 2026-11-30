@@ -248,10 +248,13 @@ function timeIntervalTrigger(seconds: number): Notifications.NotificationTrigger
  * @param remainingSeconds - seconds LEFT in the current session (the timer store's
  *   `timeLeft`, which is accurate after pauses/resumes). NOT the total duration.
  * @param sound - from timerNotificationSound, so the alarm switches apply here too.
+ * @param breaksEnabled - with breaks off there is no break to take, so the
+ *   text points at the next session instead.
  */
 export async function scheduleFocusDoneNotification(
   remainingSeconds: number,
   sound: TimerNotificationSound,
+  breaksEnabled: boolean,
 ): Promise<void> {
   if (isExpoGo) return;
   const seconds = Math.max(1, Math.round(remainingSeconds));
@@ -261,7 +264,7 @@ export async function scheduleFocusDoneNotification(
       identifier: NOTIFICATION_IDS.FOCUS_DONE,
       content: {
         title: 'Session done',
-        body: 'Take the break. It is part of the work.',
+        body: breaksEnabled ? 'Take the break. It is part of the work.' : 'Nice work. Start the next one when you are ready.',
         data: { type: 'focus_complete' },
         ...timerSoundContent(sound),
       },
