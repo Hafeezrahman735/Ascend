@@ -18,8 +18,10 @@
  * that outbound mail leaves from, nor MODERATION_ALERT_TO, which is where report
  * alerts land. Those are environment variables; this is what users see.
  */
+// TODO(rebrand): still the Ascend inbox. The founder moves it, then updates this.
 export const SUPPORT_EMAIL = 'ascendproductivity.app@gmail.com'
 
+// TODO(rebrand): Notion page still titled for Ascend; the founder moves it.
 export const PRIVACY_POLICY_URL =
   'https://striped-anger-f6d.notion.site/38554567a17b800099fae40ddaf740b9?source=copy_link'
 
@@ -34,6 +36,7 @@ export const PRIVACY_POLICY_URL =
  * hand-maintained copies is how the published page came to describe features the
  * app does not have.
  */
+// TODO(rebrand): Notion page still says Ascend; regenerate it from termsText.ts and update this URL.
 export const TERMS_OF_SERVICE_URL =
   'https://striped-anger-f6d.notion.site/Ascend-Terms-of-Service-3d554567a17b802aa87bffe0ceea228b'
 

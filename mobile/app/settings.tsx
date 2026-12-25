@@ -211,7 +211,7 @@ function CalendarSyncRows() {
       } else {
         Alert.alert(
           'Permission needed',
-          'Ascend needs calendar access to show your events. Turn it on in Settings › Ascend › Calendars.',
+          'Azen needs calendar access to show your events. Turn it on in Settings › Azen › Calendars.',
         );
       }
       return;

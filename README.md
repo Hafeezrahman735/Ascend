@@ -1,4 +1,6 @@
-# Ascend
+# Azen
+
+Formerly Ascend. Internal identifiers (bundle ID, slug, `ascend://` scheme, notification IDs, database names) keep the old name on purpose: changing them would break existing installs and links.
 
 A focus and accountability app on the iOS App Store: timed focus sessions, tasks and habits, goals that track themselves, achievements, and a social layer with follows, groups, and leaderboards. A TypeScript/Express API on PostgreSQL, deployed on Railway, and a React Native / Expo client.
 
@@ -6,7 +8,7 @@ A focus and accountability app on the iOS App Store: timed focus sessions, tasks
 |:---:|:---:|:---:|
 | <img src="mobile/assets/images/coverimage.png" width="240" alt="Focus timer" /> | <img src="mobile/assets/images/taskimage.png" width="240" alt="Tasks and habits" /> | <img src="mobile/assets/images/shareimage.png" width="240" alt="Social feed" /> |
 
-**Download:** [Ascend on the App Store](https://apps.apple.com/us/app/ascend-productivity-timer/id6782227765) (iOS)
+**Download:** [Azen on the App Store](https://apps.apple.com/us/app/ascend-productivity-timer/id6782227765) (iOS)
 
 ## What it does
 

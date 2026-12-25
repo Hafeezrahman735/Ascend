@@ -265,7 +265,7 @@ export interface GoogleCalendarEvent {
 }
 
 /**
- * An event authored in Ascend: time that is spoken for but is not work you do.
+ * An event authored in Azen: time that is spoken for but is not work you do.
  *
  * Named CalendarEvent rather than Event to avoid shadowing the global DOM Event
  * type. Deliberately thin — no description, no location, no reminders. Those are
@@ -612,7 +612,7 @@ export interface SocialPost {
   tasksCompleted?: number | null;
   /**
    * Set by the server on a daily recap it generated from finished sessions, as
-   * opposed to a recap the user wrote by hand. The Ascend screen uses it to know
+   * opposed to a recap the user wrote by hand. The Community feed uses it to know
    * which card is already being drawn locally as "your recap today", so the
    * same day is not shown twice.
    */

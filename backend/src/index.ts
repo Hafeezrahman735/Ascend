@@ -297,7 +297,7 @@ loadAchievementCatalogue().catch((err) => console.error('Achievement catalogue w
 // leave a live handle open after the suite finishes.
 if (process.env.NODE_ENV !== 'test') {
   server.listen(Number(config.PORT), () => {
-    console.log(`Ascend backend running on port ${config.PORT}`);
+    console.log(`Azen backend running on port ${config.PORT}`);
 
     // Deliberately loud, and deliberately at boot rather than at send time.
     // Unconfigured email is a supported state (see lib/email.ts), but it is a

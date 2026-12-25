@@ -5,7 +5,7 @@ const ctx = { appVersion: '2.1.0', platform: 'ios', osVersion: '26.1' };
 
 describe('feedbackBody', () => {
   it('leaves room to write, then names the build and the phone', () => {
-    expect(feedbackBody(ctx)).toBe('\n\n---\nAscend 2.1.0\nios 26.1');
+    expect(feedbackBody(ctx)).toBe('\n\n---\nAzen 2.1.0\nios 26.1');
   });
 
   it('takes an Android API level as a number', () => {
@@ -16,7 +16,7 @@ describe('feedbackBody', () => {
 describe('feedbackMailto', () => {
   it('encodes the subject and body', () => {
     const url = feedbackMailto('help@example.test', ctx);
-    expect(url.startsWith('mailto:help@example.test?subject=Ascend%20feedback&body=')).toBe(true);
+    expect(url.startsWith('mailto:help@example.test?subject=Azen%20feedback&body=')).toBe(true);
     const body = decodeURIComponent(url.split('&body=')[1]);
     expect(body).toBe(feedbackBody(ctx));
   });

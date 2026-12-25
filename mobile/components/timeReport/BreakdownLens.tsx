@@ -157,7 +157,7 @@ function ReportBody({ report, noun, grouping, onGrouping, onDrill, onLongPressTa
       )}
       {report.approxShare > 0.05 && (
         <Text style={{ color: Colors.text, fontSize: 11, lineHeight: 16, marginTop: Space.md }}>
-          {pct(report.approxShare)} of this time was recorded before Ascend stored your timezone. Its day is
+          {pct(report.approxShare)} of this time was recorded before Azen stored your timezone. Its day is
           worked out from your current one.
         </Text>
       )}

@@ -9,7 +9,9 @@
  * Pure, so it is unit-tested without react-native.
  */
 
-export const FEEDBACK_SUBJECT = 'Ascend feedback';
+import { BRAND } from '../constants/brand';
+
+export const FEEDBACK_SUBJECT = `${BRAND.name} feedback`;
 
 export interface FeedbackContext {
   appVersion: string;
@@ -24,7 +26,7 @@ export function feedbackBody(ctx: FeedbackContext): string {
     '',
     '',
     '---',
-    `Ascend ${ctx.appVersion}`,
+    `${BRAND.name} ${ctx.appVersion}`,
     `${ctx.platform} ${ctx.osVersion}`,
   ].join('\n');
 }

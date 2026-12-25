@@ -44,7 +44,7 @@ export const envSchema = z.object({
    * is a logged no-op and the server boots normally (see lib/email.ts).
    */
   BREVO_API_KEY: z.string().optional(),
-  /** The From header, e.g. 'Ascend <you@gmail.com>'. Must be an address the provider has verified. */
+  /** The From header, e.g. 'Azen <you@gmail.com>'. Must be an address the provider has verified. */
   EMAIL_FROM: z.string().optional(),
 
   /**

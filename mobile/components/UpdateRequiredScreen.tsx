@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme, useIsDark } from '../hooks/useTheme';
 import AppPressable from './AppPressable';
 import type { UpdateRequired } from '../hooks/useUpdateRequired';
+import { BRAND } from '../constants/brand';
 
 /**
  * Shown instead of the whole app when this build is older than the server
@@ -34,20 +35,20 @@ export default function UpdateRequiredScreen({ required }: { required: UpdateReq
         Update required
       </Text>
       <Text style={{ color: Colors.subtext, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 10 }}>
-        This version of Ascend no longer works with our servers. Update to keep going. Your tasks, sessions and streaks are saved.
+        This version of {BRAND.name} no longer works with our servers. Update to keep going. Your tasks, sessions and streaks are saved.
       </Text>
       {required.storeUrl ? (
         <AppPressable
           onPress={openStore}
           accessibilityRole="button"
-          accessibilityLabel={`Update Ascend in ${storeName}`}
+          accessibilityLabel={`Update ${BRAND.name} in ${storeName}`}
           style={{ marginTop: 28, minHeight: 48, justifyContent: 'center', paddingHorizontal: 32, borderRadius: 12, backgroundColor: Colors.primary }}
         >
           <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Update</Text>
         </AppPressable>
       ) : (
         <Text style={{ color: Colors.text, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 24 }}>
-          Update Ascend from your app store.
+          Update {BRAND.name} from your app store.
         </Text>
       )}
       <Text style={{ color: Colors.subtext, fontSize: 12, marginTop: 24 }}>

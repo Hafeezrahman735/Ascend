@@ -101,7 +101,7 @@ export default function TermsGateScreen() {
         </TouchableOpacity>
 
         <Text style={{ color: Colors.subtext, fontSize: 14, lineHeight: 21, marginBottom: 24 }}>
-          We&apos;ve published Terms of Service covering what can be posted on Ascend and how we
+          We&apos;ve published Terms of Service covering what can be posted on Azen and how we
           handle reports. Please read them and accept at the bottom to carry on.
         </Text>
 

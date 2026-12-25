@@ -5,7 +5,7 @@ import { Font } from '../../constants/typography';
 /**
  * The receipt.
  *
- * Every card on the Ascend feed shares this chrome: who, when and where at the
+ * Every card on the Azen feed shares this chrome: who, when and where at the
  * top, and the day's numbers in a row. The numbers are the content — there is no
  * headline, no "I crushed it today", and nothing a person writes to make their
  * day sound bigger than it was. A card says what happened and stops, which is

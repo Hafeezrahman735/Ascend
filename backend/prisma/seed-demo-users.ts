@@ -263,7 +263,7 @@ const users: DemoUser[] = [
     posts: [
       {
         type: 'free_post', daysAgo: 1,
-        caption: 'First week using Ascend to stop procrastinating on my college essays. Showing up 5 days straight feels unreal 😮‍💨',
+        caption: 'First week using Azen to stop procrastinating on my college essays. Showing up 5 days straight feels unreal 😮‍💨',
         payload: { contentTag: 'motivation' },
       },
       {
@@ -480,7 +480,7 @@ const users: DemoUser[] = [
       },
       {
         type: 'streak_milestone', daysAgo: 2,
-        caption: (s) => `MCAT in 6 weeks. ${s.totalFocusHours} hours logged on Ascend so far. We move.`,
+        caption: (s) => `MCAT in 6 weeks. ${s.totalFocusHours} hours logged on Azen so far. We move.`,
         payload: (s) => ({ streakAtPost: s.currentStreak, totalSessionsAtPost: s.totalSessions, totalFocusHoursAtPost: s.totalFocusHours }),
       },
       {

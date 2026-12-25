@@ -11,13 +11,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
  * leak whether the address existed.
  *
  * The sender parsing matters because EMAIL_FROM is written in header form
- * (`Ascend <you@example.com>`) while Brevo wants name and address as separate
+ * (`Azen <you@example.com>`) while Brevo wants name and address as separate
  * JSON fields. Getting that wrong is a 400 from the provider and no mail.
  */
 vi.mock('../config', () => ({
   config: {
     BREVO_API_KEY: 'test-key',
-    EMAIL_FROM: 'Ascend <sender@example.test>',
+    EMAIL_FROM: 'Azen <sender@example.test>',
   },
 }));
 
@@ -59,7 +59,7 @@ describe('sendEmail', () => {
     expect(init.headers['api-key']).toBe('test-key');
 
     const body = JSON.parse(init.body);
-    expect(body.sender).toEqual({ name: 'Ascend', email: 'sender@example.test' });
+    expect(body.sender).toEqual({ name: 'Azen', email: 'sender@example.test' });
     expect(body.to).toEqual([{ email: 'user@example.test' }]);
     expect(body.subject).toBe('Subject');
     expect(body.textContent).toBe('body');

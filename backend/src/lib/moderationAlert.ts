@@ -1,5 +1,6 @@
 import { sendEmail } from './email';
 import { config } from '../config';
+import { BRAND, subjectTag } from './brand';
 
 /**
  * Outbound alert when a user reports a post.
@@ -60,7 +61,7 @@ export function notifyContentReported(alert: ReportAlert): void {
   const caption = excerpt(alert.postCaption);
 
   const text = [
-    'A post has been reported on Ascend.',
+    `A post has been reported on ${BRAND.name}.`,
     '',
     `Post ID:   ${alert.postId}`,
     `Author:    ${alert.authorUsername} (${alert.authorId})`,
@@ -75,7 +76,7 @@ export function notifyContentReported(alert: ReportAlert): void {
   ].join('\n');
 
   const html = [
-    '<p>A post has been reported on Ascend.</p>',
+    `<p>A post has been reported on ${BRAND.name}.</p>`,
     '<table cellpadding="4">',
     `<tr><td><b>Post ID</b></td><td><code>${esc(alert.postId)}</code></td></tr>`,
     `<tr><td><b>Author</b></td><td>${esc(alert.authorUsername)} (<code>${esc(alert.authorId)}</code>)</td></tr>`,
@@ -90,7 +91,7 @@ export function notifyContentReported(alert: ReportAlert): void {
 
   void sendEmail({
     to,
-    subject: `[Ascend] Post reported — ${alert.authorUsername}`,
+    subject: `${subjectTag} Post reported — ${alert.authorUsername}`,
     text,
     html,
   });

@@ -11,7 +11,7 @@ import { config } from '../config';
  * SMTP on Free, Trial and Hobby plans to prevent spam, so every connection sat
  * there until nodemailer gave up.
  *
- *   [email] send failed: to=... subject="[Ascend] Post reported — priya_patel"
+ *   [email] send failed: to=... subject="[Azen] Post reported — priya_patel"
  *   Error: Connection timeout
  *       at SMTPConnection._formatError (nodemailer/lib/smtp-connection/index.js:814)
  *
@@ -57,7 +57,7 @@ export interface Mail {
 
 /**
  * Brevo wants the sender split into name and address. EMAIL_FROM is written in
- * the usual header form, `Ascend <you@example.com>`, so it is parsed rather than
+ * the usual header form, `Azen <you@example.com>`, so it is parsed rather than
  * adding a second variable that could disagree with the first.
  */
 function parseSender(from: string): { name?: string; email: string } {

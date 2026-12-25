@@ -103,7 +103,7 @@ function Patterns({ report, from, to }: {
 
       {report.approxShare > 0.05 && (
         <Text style={{ color: Colors.text, fontSize: 11, lineHeight: 16, marginTop: Space.lg }}>
-          {Math.round(report.approxShare * 100)}% of this time was recorded before Ascend stored your timezone.
+          {Math.round(report.approxShare * 100)}% of this time was recorded before Azen stored your timezone.
           Its hour is worked out from your current one.
         </Text>
       )}

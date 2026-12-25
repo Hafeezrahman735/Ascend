@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Ascend",
+    "name": "Azen",
     "slug": "ascend",
     "version": "2.1.0",
     "orientation": "portrait",
@@ -57,7 +57,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "Ascend shows the events already on your calendar beside your tasks, so you can plan focus sessions around them. Events are read on your device and never leave it.",
+          "calendarPermission": "Azen shows the events already on your calendar beside your tasks, so you can plan focus sessions around them. Events are read on your device and never leave it.",
           "remindersPermission": false
         }
       ],

@@ -345,10 +345,10 @@ export function setupTimerRoutes(router: Router, timerNamespace: Namespace): voi
           timeZone: tz,
         });
         if ('skipped' in recap) {
-          console.log(`[timer] Ascend post skipped (${recap.skipped}) for user=${userId}`);
+          console.log(`[timer] recap post skipped (${recap.skipped}) for user=${userId}`);
         }
       } catch (recapErr) {
-        console.warn(`[timer] Ascend post failed for user=${userId}:`, recapErr);
+        console.warn(`[timer] recap post failed for user=${userId}:`, recapErr);
       }
 
       eventBus.emit(EventTypes.FEED_CREATE, {

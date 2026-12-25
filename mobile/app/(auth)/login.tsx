@@ -14,6 +14,7 @@ import { useTheme } from '../../hooks/useTheme';
 import PasswordField from '../../components/PasswordField';
 import { AscendMark } from '../../components/AscendMark';
 import { Font } from '../../constants/typography';
+import { BRAND } from '../../constants/brand';
 import { validateNewPassword } from '../../lib/passwordRules';
 import { useTermsConsentStore } from '../../stores/termsConsentStore';
 import { AUTH_CONTENT_MAX_WIDTH } from '../../components/auth/authLayout';
@@ -128,10 +129,10 @@ export default function AuthScreen() {
               color: Colors.textBright, fontFamily: Font.display, fontSize: 30,
               letterSpacing: -0.8, marginTop: 14,
             }}>
-              Ascend
+              {BRAND.name}
             </Text>
             <Text style={{ color: Colors.subtext, fontSize: 14, marginTop: 6 }}>
-              Plan it. Lock in. Ascend.
+              {BRAND.tagline}
             </Text>
           </View>
 

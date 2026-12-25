@@ -129,7 +129,7 @@ export default function SessionsSheet({ target, onClose }: {
               )}
               {pages.sessions.some((s) => s.approximateDay) && (
                 <Text style={{ color: Colors.text, fontSize: 11, textAlign: 'center', marginTop: Space.sm }}>
-                  ~ recorded before Ascend stored timezones; the day is worked out from your current one.
+                  ~ recorded before Azen stored timezones; the day is worked out from your current one.
                 </Text>
               )}
             </View>
