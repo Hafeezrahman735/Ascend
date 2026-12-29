@@ -41,3 +41,11 @@ describe('BCRYPT_COST', () => {
     expect(envSchema.safeParse({ ...base, BCRYPT_COST: 'twelve', NODE_ENV: 'test' }).success).toBe(false);
   });
 });
+
+describe('APP_DEEP_LINK_SCHEME', () => {
+  it('defaults to ascend, the only scheme builds before the Azen rename understand', () => {
+    // Reset and calendar links both use it. Switch to azen on Railway only once
+    // old builds are gone; never change this default to do it.
+    expect(envSchema.parse(base).APP_DEEP_LINK_SCHEME).toBe('ascend');
+  });
+});

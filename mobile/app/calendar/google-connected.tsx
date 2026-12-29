@@ -9,7 +9,8 @@ import { useCalendarStore } from '../../stores/calendarStore';
 /**
  * Where Google sends the browser back to after a successful connect.
  *
- * The backend redirects to `ascend://calendar/google-connected` (see
+ * The backend redirects to `ascend://calendar/google-connected`, or azen:// once
+ * APP_DEEP_LINK_SCHEME is switched; both land here (see
  * backend/src/modules/calendar/routes.ts). This file exists so that URL
  * resolves to something: without it expo-router had no matching route and
  * showed its "Unmatched Route" screen, which is what the user actually saw

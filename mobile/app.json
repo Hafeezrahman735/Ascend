@@ -5,7 +5,7 @@
     "version": "2.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "ascend",
+    "scheme": ["azen", "ascend"],
     "userInterfaceStyle": "automatic",
     "assetBundlePatterns": [
       "**/*"

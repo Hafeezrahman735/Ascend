@@ -12,7 +12,8 @@ import PasswordField from '../../components/PasswordField';
 import { validateNewPassword } from '../../lib/passwordRules';
 
 /**
- * Where the emailed link lands: ascend://reset-password?token=…
+ * Where the emailed link lands: ascend://reset-password?token=… (or azen://, which
+ * the app also registers; expo-router ignores the scheme and routes on the path).
  *
  * The (auth) group is load-bearing and invisible in the URL. Expo Router
  * excludes group names from the path, and the root layout's auth guard bounces

@@ -45,7 +45,8 @@ export function resetTokenExpiry(now: Date = new Date()): Date {
 /**
  * The deep link the email points at.
  *
- * `ascend://reset-password?token=…`, which resolves to app/(auth)/reset-password.
+ * `ascend://reset-password?token=…` (the scheme is APP_DEEP_LINK_SCHEME; azen
+ * once switched), which resolves to app/(auth)/reset-password.
  * The `(auth)` group is load-bearing and invisible in the URL: expo-router
  * excludes groups from the path, and the root layout's auth guard redirects any
  * signed-out user whose first segment is not `(auth)` straight to login. A

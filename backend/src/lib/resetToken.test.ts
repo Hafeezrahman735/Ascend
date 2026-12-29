@@ -72,4 +72,10 @@ describe('resetDeepLink', () => {
     // staying true is not a precondition for the link working.
     expect(resetDeepLink('ascend', 'a b&c')).toBe('ascend://reset-password?token=a%20b%26c');
   });
+
+  it('builds an azen:// link once APP_DEEP_LINK_SCHEME is switched', () => {
+    // The app registers both schemes from the Azen build on; the backend keeps
+    // sending ascend:// until older builds have gone (docs: rebrand checklist).
+    expect(resetDeepLink('azen', 'abc')).toBe('azen://reset-password?token=abc');
+  });
 });
